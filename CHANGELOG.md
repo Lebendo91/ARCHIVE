@@ -31,6 +31,9 @@ Format inspiré de [Keep a Changelog](https://keepachangelog.com/fr/1.1.0/). Le 
   l'appui), mettre de côté les fichiers orphelins (jamais supprimés), reconstruire l'index de recherche. Le détail
   technique de SQLite reste disponible dans un volet repliable.
 
+- Sauvegarde 2,7 fois plus rapide : la base y est compressée au niveau le plus rapide (mesuré : 1,8 s au lieu de
+  4,8 s pour une base de 145 Mo).
+
 ### Sécurité — Phase 10
 
 - Une sauvegarde piégée ne peut plus remplir le disque : chaque élément est lu au plus jusqu'à sa taille déclarée,

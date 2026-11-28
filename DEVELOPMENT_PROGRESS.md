@@ -905,11 +905,11 @@ Les résultats complets sont dans [docs/ENVIRONMENT_AUDIT.md](docs/ENVIRONMENT_A
 
 ## ▶ Action suivante exacte
 
-**Phase 10** (spec §16 et §21), branche `phase/10-finalisation`. Tâches 10.1 à 10.5 terminées (détail
-ci-dessous). Prochaine tâche : **10.6** (performances et mémoire : mesures sur un corpus généré de plusieurs
-milliers de documents et de notes — démarrage, import, recherche, graphe, export, sauvegarde, mémoire résidente —
-avec les tests de mesure existants (`src-tauri/src/perf.rs`, ignorés par défaut) ; optimisations seulement là où
-une mesure le justifie ; résultats et méthode consignés).
+**Phase 10** (spec §16 et §21), branche `phase/10-finalisation`. Tâches 10.1 à 10.6 terminées (détail
+ci-dessous). Prochaine tâche : **10.7** (packaging Windows : installateurs NSIS et MSI construits par la CI
+`windows-latest`, métadonnées complètes — éditeur, droits d'auteur, description, version, icônes —, vérification
+de l'installation et de la désinstallation, sans toucher aux données de l'utilisateur ; l'identifiant
+d'application `io.github.lebendo91.archive` reste soumis à la validation du porteur du projet).
 
 | # | Tâche | État |
 |---|---|---|
@@ -918,9 +918,21 @@ une mesure le justifie ; résultats et méthode consignés).
 | 10.3 | Export : export complet lisible (Markdown des notes, fichiers d'origine, métadonnées JSON) | ✅ |
 | 10.4 | Validation des données et reprise après erreur : contrôle d'intégrité étendu, réparation guidée de l'index, messages clairs | ✅ |
 | 10.5 | Revue de sécurité (capabilities, CSP, entrées des commandes, chemins, journal, secrets) et corrections | ✅ |
-| 10.6 | Performances et mémoire : mesures sur corpus généré, optimisations mesurées | ▶ |
-| 10.7 | Packaging Windows : installateurs MSI et NSIS, métadonnées, icônes, identifiant d'application (validation du porteur) | |
+| 10.6 | Performances et mémoire : mesures sur corpus généré, optimisations mesurées | ✅ |
+| 10.7 | Packaging Windows : installateurs MSI et NSIS, métadonnées, icônes, identifiant d'application (validation du porteur) | ▶ |
 | 10.8 | Audit visuel final, documentation utilisateur, validation (spec §21), CI, fusion | |
+
+### 10.6 — Performances et mémoire (terminée le 2026-11-28)
+
+Chiffres et méthode dans ARCHITECTURE §13.1.
+
+- Nouvelle mesure du cœur (`perf::operations_of_phase_10_on_a_generated_corpus`, 2 000 documents avec leurs
+  fichiers, 3 000 notes) : démarrage 1 ms (3,1 s une fois après un changement des règles de l'index), pages en
+  quelques millisecondes, contrôle d'intégrité 0,76 s, sauvegarde, vérification, export, reconstruction de l'index.
+- Nouvelle mesure native (`scripts/measure-native-phase10.py`) : fenêtre en 0,5 s ; mémoire stable (aucune fuite
+  sur cinq tours des pages), 625 à 845 Mo au total dont environ 185 Mo de socle GTK/WebKit pour le cœur.
+- **Optimisation mesurée** : sauvegarde 2,7 fois plus rapide (compression rapide de la base : 1,8 s au lieu de
+  4,8 s, archive de 182 Mo au lieu de 162). Aucune autre mesure ne la justifiait.
 
 ### 10.5 — Revue de sécurité (terminée le 2026-11-28)
 

@@ -815,6 +815,41 @@ concepts (spec §15.4).
 Règle absolue : un test n'est déclaré réussi que s'il a été exécuté, et son résultat est consigné dans
 `DEVELOPMENT_PROGRESS.md` (spec §22).
 
+### 13.1 Performances et mémoire — mesures de la Phase 10
+
+Conteneur Linux (Xeon 2,1 GHz partagé), mode release ; chiffres indicatifs, à refaire sous Windows (WebView2 n'a
+pas la même empreinte que WebKitGTK).
+
+**Cœur** (`perf::operations_of_phase_10_on_a_generated_corpus` : 2 000 documents de 8 pages avec leur copie de
+64 Ko, soit 125 Mo de fichiers, 3 000 notes, base de 145 Mo) :
+
+| Opération | Temps |
+|---|---|
+| Démarrage du cœur (état prêt) | 1 ms ; 3,1 s une seule fois après un changement des règles de l'index (reconstruction) |
+| Vue d'ensemble ; première page de la Bibliothèque ; des notes | 19 ms ; 3 ms ; 4 ms |
+| Contrôle d'intégrité | 0,76 s |
+| Sauvegarde (182 Mo) | 1,8 s, soit 103 Mo/s (**4,8 s avant optimisation**, voir ci-dessous) |
+| Vérification de la sauvegarde | 1,5 s (≈ 120 Mo/s) |
+| Export complet | 0,2 à 1,5 s selon le cache disque (84 à 558 Mo/s) |
+| Reconstruction de l'index de recherche | 2,9 s |
+
+**Application native** (`scripts/measure-native-phase10.py`, binaire de production sous Xvfb) : fenêtre affichée
+en **0,5 s**, base vide comme base de 2 000 documents. Mémoire résidente du processus et de ceux qu'il lance :
+
+| Moment | Base vide | 2 000 documents, 3 000 notes |
+|---|---|---|
+| Vue d'ensemble | 625 Mo (cœur 185, WebKit 392, réseau 47) | 625 Mo (cœur 192, WebKit 385, réseau 48) |
+| Après Bibliothèque, Notes, graphe, recherche, Stockage | 702 Mo | 766 Mo |
+| Moteur de mémoire au travail (5 000 éléments, 210 s) | — | pic 771 Mo |
+| Après cinq tours des pages | 717 Mo (stable dès le 3e tour) | 845 Mo (+52, +12, +12, +8, +1 : stable) |
+
+- Aucune fuite : la mémoire se stabilise quand les mêmes pages sont rouvertes. Le cœur pèse environ 185 Mo même sur
+  une base vide (pile GTK/WebKit du processus principal) ; les données ajoutent environ 25 Mo au cœur et une
+  centaine de mégaoctets au processus web (listes et caches). Les listes sont paginées par 60 (« Afficher plus »).
+- **Optimisation retenue (mesurée)** : la base est compressée dans la sauvegarde au niveau le plus rapide :
+  1,8 s au lieu de 4,8 s pour 145 Mo, la base se réduisant 2,5 fois au lieu de 3,9 (archive de 182 Mo au lieu de
+  162). Aucune autre mesure ne justifiait d'optimisation.
+
 ## 14. Développement cloud et CI/CD
 
 - **Développement** : sessions Claude Code dans des conteneurs Linux éphémères. Le dépôt GitHub privé est la

@@ -265,8 +265,11 @@ pub fn create(
         let partial = destination.with_extension("zip.partial");
         let file = File::create(&partial)?;
         let mut zip = ZipWriter::new(BufWriter::new(file));
+        // The fastest level: on a 145 MB database, the backup takes 1.8 s instead of 4.8 s, the database shrinking
+        // 2.5 times instead of 3.9 (`perf::operations_of_phase_10_on_a_generated_corpus`, ARCHITECTURE §7.1).
         let deflated = SimpleFileOptions::default()
             .compression_method(CompressionMethod::Deflated)
+            .compression_level(Some(1))
             .large_file(true);
         let stored_options = SimpleFileOptions::default()
             .compression_method(CompressionMethod::Stored)

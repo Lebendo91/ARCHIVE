@@ -636,3 +636,160 @@ fn graph_on_a_generated_corpus() {
     );
     report("same, with 10 items expanded", &around);
 }
+
+/// Size of each managed copy in the corpus of `operations_of_phase_10_on_a_generated_corpus`.
+const FILE_BYTES: usize = 64 * 1024;
+
+fn measured<T>(label: &str, operation: impl FnOnce() -> T) -> (T, Duration) {
+    let started = Instant::now();
+    let value = operation();
+    let elapsed = started.elapsed();
+    println!("{label}: {:.0} ms", elapsed.as_secs_f64() * 1000.0);
+    (value, elapsed)
+}
+
+/// The start of ARCHIVE, its first pages, and the operations of Phase 10 (integrity check, backup, verification,
+/// export, index rebuilt) on 2,000 documents with their managed copies and 3,000 notes. With `ARCHIVE_PERF_KEEP`
+/// set to an absent folder, the data folder is written there and kept, for a measure of the application on it
+/// (`scripts/measure-native-phase10.py`).
+#[test]
+#[ignore = "indicative performance: run explicitly, in release mode"]
+fn operations_of_phase_10_on_a_generated_corpus() {
+    use std::collections::HashMap;
+
+    use crate::export::{ExportScope, export};
+    use crate::paths::AppPaths;
+    use crate::state::AppState;
+    use crate::storage::FileStore;
+
+    let temporary = tempfile::tempdir().expect("temporary directory");
+    let data_dir = std::env::var_os("ARCHIVE_PERF_KEEP")
+        .map(std::path::PathBuf::from)
+        .unwrap_or_else(|| temporary.path().join("data"));
+    let paths = AppPaths::from_data_dir(&data_dir);
+    paths.ensure_directories().expect("directories");
+    let (database, _) = Database::open(&paths.database_file, &paths.backups_dir).expect("database");
+    let mut generator = Generator(0x9E37_79B9_7F4A_7C15);
+    let words = vocabulary(&mut generator);
+    let (characters, _) = measured("corpus written", || {
+        write_corpus(&database, &mut generator, &words, DOCUMENTS, NOTES)
+    });
+    // Managed copies of incompressible bytes, like PDF files, with their recorded size.
+    let store = FileStore::new(&paths);
+    let stored: Vec<String> = database
+        .read(|connection| {
+            Ok(connection
+                .prepare("SELECT stored_filename FROM documents")?
+                .query_map([], |row| row.get(0))?
+                .collect::<Result<Vec<String>, _>>()?)
+        })
+        .expect("documents");
+    let bytes: Vec<u8> = (0..FILE_BYTES)
+        .map(|_| (generator.next() & 0xff) as u8)
+        .collect();
+    for name in &stored {
+        let path = store.path_for(name).expect("path");
+        std::fs::create_dir_all(path.parent().expect("shard")).expect("shard");
+        std::fs::write(&path, &bytes).expect("managed copy");
+    }
+    database
+        .write(|transaction| {
+            transaction.execute(
+                "UPDATE documents SET file_size = ?1",
+                [i64::try_from(FILE_BYTES).unwrap_or(i64::MAX)],
+            )?;
+            Ok(())
+        })
+        .expect("sizes");
+    drop(database);
+    let files_megabytes = (stored.len() * FILE_BYTES) as f64 / 1_048_576.0;
+    println!(
+        "corpus: {DOCUMENTS} documents ({files_megabytes:.0} MB of files), {NOTES} notes, {} MB of text",
+        characters / 1_048_576
+    );
+
+    // What ARCHIVE does before its window shows the data: restoration check, database, index and engine.
+    // The first start after the corpus builds its search index and queues the engine's work once.
+    let (state, _) = measured("first start (index built, engine queued)", || {
+        AppState::initialize(paths.clone())
+    });
+    drop(state);
+    let (state, _) = measured("start", || AppState::initialize(paths.clone()));
+    let database = state.database().expect("ready");
+    println!(
+        "  database {:.0} MB",
+        std::fs::metadata(&paths.database_file).map_or(0, |metadata| metadata.len()) as f64
+            / 1_048_576.0
+    );
+    measured("overview", || {
+        database
+            .read(crate::services::dashboard::overview)
+            .expect("overview")
+    });
+    let documents_query: crate::services::documents::DocumentQuery = serde_json::from_value(
+        serde_json::json!({ "favoritesOnly": false, "openedOnly": false, "state": "active",
+                            "sort": "imported_at", "descending": true, "limit": 60, "offset": 0 }),
+    )
+    .expect("documents query");
+    measured("library, first page of 60", || {
+        database
+            .read(|connection| crate::services::documents::list(connection, &documents_query))
+            .expect("documents")
+    });
+    let notes_query: crate::services::notes::NoteQuery = serde_json::from_value(
+        serde_json::json!({ "favoritesOnly": false, "openedOnly": false, "state": "active",
+                            "sort": "updated_at", "descending": true, "limit": 60, "offset": 0 }),
+    )
+    .expect("notes query");
+    measured("notes, first page of 60", || {
+        database
+            .read(|connection| crate::services::notes::list(connection, &notes_query))
+            .expect("notes")
+    });
+
+    let (report, _) = measured("integrity check", || {
+        database
+            .read_fresh(|connection| crate::integrity::check(connection, &store))
+            .expect("check")
+    });
+    assert!(report.ok, "{:?}", report.problems);
+    let backup = temporary.path().join("sauvegarde.zip");
+    let (summary, elapsed) = measured("backup created", || {
+        crate::backup::create(&database, &paths, &backup, |_| {}).expect("backup")
+    });
+    let megabytes = summary.size_bytes as f64 / 1_048_576.0;
+    println!(
+        "  {megabytes:.0} MB, {:.0} MB/s",
+        megabytes / elapsed.as_secs_f64().max(0.001)
+    );
+    let (check, elapsed) = measured("backup verified", || {
+        crate::backup::verify(&backup, &paths.tmp_dir, None).expect("verify")
+    });
+    assert!(check.valid(), "{check:?}");
+    println!("  {:.0} MB/s", megabytes / elapsed.as_secs_f64().max(0.001));
+    let exports = temporary.path().join("exports");
+    std::fs::create_dir_all(&exports).expect("exports");
+    let (exported, elapsed) = measured("export of everything", || {
+        export(
+            &database,
+            &paths,
+            &exports,
+            &ExportScope::All,
+            &HashMap::new(),
+            "Sans titre",
+            |_| {},
+        )
+        .expect("export")
+    });
+    println!(
+        "  {} documents, {} notes, {:.0} MB/s",
+        exported.documents,
+        exported.notes,
+        files_megabytes / elapsed.as_secs_f64().max(0.001)
+    );
+    measured("search index built again", || {
+        database
+            .write(crate::integrity::rebuild_search_index)
+            .expect("rebuild")
+    });
+}
