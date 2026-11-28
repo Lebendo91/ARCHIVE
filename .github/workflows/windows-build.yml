@@ -102,17 +102,23 @@ jobs:
 
           # MSI (per machine; the runner has administrator rights).
           $msi = Get-ChildItem src-tauri/target/release/bundle/msi/*.msi | Select-Object -First 1
-          $install = Start-Process msiexec.exe -ArgumentList "/i `"$($msi.FullName)`" /qn /norestart /l*v `"$env:RUNNER_TEMP\msi-install.log`"" -Wait -PassThru
+          $log = Join-Path $env:RUNNER_TEMP 'msi-install.log'
+          $install = Start-Process msiexec.exe -ArgumentList "/i `"$($msi.FullName)`" /qn /norestart /l*v `"$log`"" -Wait -PassThru
           if ($install.ExitCode -ne 0) { throw "MSI: installation failed with code $($install.ExitCode)" }
           $installed = Find-Installed
           if (-not $installed) { throw 'MSI: ARCHIVE is not registered as installed' }
-          $exe = Get-ChildItem -Path "$env:ProgramFiles\ARCHIVE", "${env:ProgramFiles(x86)}\ARCHIVE" -Filter archive.exe -Recurse -ErrorAction SilentlyContinue | Select-Object -First 1
-          if (-not $exe) { throw 'MSI: archive.exe not found under Program Files' }
-          Test-Starts $exe.FullName 'MSI'
+          # The folder Windows Installer chose: Program Files, or the folder of an earlier installation of ARCHIVE,
+          # which Tauri's installers look up in the registry (the NSIS one above left it there).
+          $folder = Select-String -Path $log -Pattern 'Property\(S\): INSTALLDIR = (.+)$' |
+            Select-Object -Last 1 | ForEach-Object { $_.Matches[0].Groups[1].Value.Trim() }
+          if (-not $folder) { throw 'MSI: the installation folder is not in the Windows Installer log' }
+          Write-Host "MSI: installed in $folder"
+          $exe = Join-Path $folder 'archive.exe'
+          Test-Starts $exe 'MSI'
           $remove = Start-Process msiexec.exe -ArgumentList "/x `"$($msi.FullName)`" /qn /norestart" -Wait -PassThru
           if ($remove.ExitCode -ne 0) { throw "MSI: uninstallation failed with code $($remove.ExitCode)" }
           if (Find-Installed) { throw 'MSI: ARCHIVE is still registered after the uninstallation' }
-          if (Test-Path $exe.FullName) { throw 'MSI: the program was not removed' }
+          if (Test-Path $exe) { throw 'MSI: the program was not removed' }
           if (-not (Test-Path (Join-Path $data 'user-file.txt'))) { throw 'MSI: the uninstallation removed the user data' }
           Write-Host 'MSI: uninstalled, the data folder is intact.'
 
@@ -129,6 +135,15 @@ jobs:
             src-tauri/target/release/bundle/msi/*.msi
             src-tauri/target/release/bundle/nsis/*.exe
           if-no-files-found: error
+          retention-days: 14
+
+      - name: Upload the Windows Installer log
+        if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: archive-windows-msi-log-${{ github.sha }}
+          path: ${{ runner.temp }}/msi-install.log
+          if-no-files-found: ignore
           retention-days: 14
 
       - name: Upload smoke-test screenshot
