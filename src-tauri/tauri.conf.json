@@ -61,6 +61,7 @@
     "active": true,
     "targets": ["nsis", "msi"],
     "publisher": "ARCHIVE",
+    "copyright": "Copyright © 2026 ARCHIVE",
     "category": "Productivity",
     "shortDescription": "ARCHIVE — Your Second Brain",
     "longDescription": "ARCHIVE is a local-first personal knowledge management application: documents, notes, search and relationships in one structured, private environment.",

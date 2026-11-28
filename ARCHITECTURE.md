@@ -864,8 +864,13 @@ en **0,5 s**, base vide comme base de 2 000 documents. Mémoire résidente du pr
 - **`windows-build.yml`** (`windows-latest` ; implémenté en Phase 1) se déclenche à la demande, et sur
   `main` ou `phase/**` lorsque le côté natif ou les dépendances changent. `tauri build` produit un MSI et un
   installateur NSIS (`setup.exe`). Un test de fumée lance l'application, vérifie qu'elle reste active
-  20 secondes et capture l'écran (rendu WebView2 réel). Installateurs et capture sont téléchargeables en
-  artefacts. La signature de code et la publication sur tags `v*` relèvent de la Phase 10.
+  20 secondes et capture l'écran (rendu WebView2 réel). Depuis la Phase 10, chaque installateur est aussi
+  **installé en silence, lancé puis désinstallé** : NSIS pour l'utilisateur courant (sans droits
+  d'administrateur), MSI pour la machine ; l'application installée doit démarrer, le programme doit disparaître
+  à la désinstallation, et le dossier de données (avec un fichier de l'utilisateur) doit rester intact.
+  Installateurs et capture sont téléchargeables en artefacts. Métadonnées : éditeur, copyright, catégorie,
+  descriptions, icônes ; NSIS en français et en anglais, WiX en `fr-FR`. La signature de code attend un
+  certificat (action du porteur du projet) ; aucune publication automatique n'est faite.
 - **Conteneur** : les dépendances système (audit §4) sont réinstallées par le script de configuration de
   l'environnement cloud.
 

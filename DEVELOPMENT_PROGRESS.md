@@ -34,6 +34,14 @@ phases ; une reprise automatique est programmée après chaque réinitialisation
    (ARCHITECTURE §16).
 2. **Signature de marque** : garder « Everything you know. Nothing forgotten. » en anglais (choix actuel,
    affiché dans « À propos »), ou la traduire.
+3. **Signature de code** (avant une diffusion publique) : sans certificat, Windows SmartScreen avertit à
+   l'installation. Un certificat de signature de code (idéalement EV ou via Azure Trusted Signing) se branche par
+   `bundle.windows.certificateThumbprint` ou `signCommand` dans `src-tauri/tauri.conf.json` ; aucun secret ne doit
+   entrer dans le dépôt (secret GitHub Actions).
+4. **Licence** du produit : aucune n'est déclarée (pas de fichier `LICENSE`) ; à choisir avant diffusion
+   (commerciale ou libre), puis `bundle.license` / `licenseFile`.
+5. **Version de la première diffusion** (0.1.0 aujourd'hui) et, si souhaité, **page d'accueil** affichée par
+   Windows (`bundle.homepage`, l'adresse du dépôt contiendrait l'identifiant GitHub).
 
 ---
 

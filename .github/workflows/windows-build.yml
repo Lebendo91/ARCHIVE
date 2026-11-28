@@ -55,6 +55,67 @@ jobs:
           Stop-Process -Id $process.Id -Force
           Write-Host "ARCHIVE started and stayed up for 20 seconds."
 
+      - name: Install, start and uninstall (NSIS, then MSI); the user's data is never removed
+        # Each installer is installed silently, the installed ARCHIVE must start and stay up, then it is uninstalled:
+        # its program files must be gone, while the data folder (and a file of the user in it) must remain.
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = 'Stop'
+          $data = Join-Path $env:LOCALAPPDATA 'io.github.lebendo91.archive'
+          function Find-Installed {
+            $keys = 'HKCU:\Software\Microsoft\Windows\CurrentVersion\Uninstall\*',
+                    'HKLM:\Software\Microsoft\Windows\CurrentVersion\Uninstall\*'
+            Get-ItemProperty $keys -ErrorAction SilentlyContinue | Where-Object { $_.DisplayName -eq 'ARCHIVE' } |
+              Select-Object -First 1
+          }
+          function Get-Executable([string] $command) {
+            # The path of a registered command line: quoted, possibly followed by arguments.
+            if ($command -match '^\s*"([^"]+)"') { return $Matches[1] }
+            return ($command -split ' ')[0]
+          }
+          function Test-Starts([string] $exe, [string] $label) {
+            if (-not (Test-Path $exe)) { throw "${label}: $exe was not installed" }
+            $process = Start-Process -FilePath $exe -PassThru
+            Start-Sleep -Seconds 15
+            if ($process.HasExited) { throw "${label}: the installed ARCHIVE exited with code $($process.ExitCode)" }
+            Stop-Process -Id $process.Id -Force
+            Start-Sleep -Seconds 3
+            Write-Host "${label}: the installed ARCHIVE started and stayed up."
+          }
+
+          # NSIS (per user, no administrator rights).
+          $nsis = Get-ChildItem src-tauri/target/release/bundle/nsis/*.exe | Select-Object -First 1
+          Start-Process -FilePath $nsis.FullName -ArgumentList '/S' -Wait
+          $installed = Find-Installed
+          if (-not $installed) { throw 'NSIS: ARCHIVE is not registered as installed' }
+          $uninstaller = Get-Executable $installed.UninstallString
+          $folder = if ($installed.InstallLocation) { $installed.InstallLocation.Trim('"') } else { Split-Path $uninstaller }
+          Test-Starts (Join-Path $folder 'archive.exe') 'NSIS'
+          if (-not (Test-Path $data)) { throw 'NSIS: the data folder was not created at the first start' }
+          Set-Content -Path (Join-Path $data 'user-file.txt') -Value 'kept'
+          Start-Process -FilePath $uninstaller -ArgumentList '/S' -Wait
+          Start-Sleep -Seconds 5
+          if (Find-Installed) { throw 'NSIS: ARCHIVE is still registered after the uninstallation' }
+          if (Test-Path (Join-Path $folder 'archive.exe')) { throw 'NSIS: the program was not removed' }
+          if (-not (Test-Path (Join-Path $data 'user-file.txt'))) { throw 'NSIS: the uninstallation removed the user data' }
+          Write-Host 'NSIS: uninstalled, the data folder is intact.'
+
+          # MSI (per machine; the runner has administrator rights).
+          $msi = Get-ChildItem src-tauri/target/release/bundle/msi/*.msi | Select-Object -First 1
+          $install = Start-Process msiexec.exe -ArgumentList "/i `"$($msi.FullName)`" /qn /norestart /l*v `"$env:RUNNER_TEMP\msi-install.log`"" -Wait -PassThru
+          if ($install.ExitCode -ne 0) { throw "MSI: installation failed with code $($install.ExitCode)" }
+          $installed = Find-Installed
+          if (-not $installed) { throw 'MSI: ARCHIVE is not registered as installed' }
+          $exe = Get-ChildItem -Path "$env:ProgramFiles\ARCHIVE", "${env:ProgramFiles(x86)}\ARCHIVE" -Filter archive.exe -Recurse -ErrorAction SilentlyContinue | Select-Object -First 1
+          if (-not $exe) { throw 'MSI: archive.exe not found under Program Files' }
+          Test-Starts $exe.FullName 'MSI'
+          $remove = Start-Process msiexec.exe -ArgumentList "/x `"$($msi.FullName)`" /qn /norestart" -Wait -PassThru
+          if ($remove.ExitCode -ne 0) { throw "MSI: uninstallation failed with code $($remove.ExitCode)" }
+          if (Find-Installed) { throw 'MSI: ARCHIVE is still registered after the uninstallation' }
+          if (Test-Path $exe.FullName) { throw 'MSI: the program was not removed' }
+          if (-not (Test-Path (Join-Path $data 'user-file.txt'))) { throw 'MSI: the uninstallation removed the user data' }
+          Write-Host 'MSI: uninstalled, the data folder is intact.'
+
       - name: API keys in the real Windows Credential Manager
         # Only Windows has the credential store ARCHIVE keeps the AI keys in: its test runs here.
         working-directory: src-tauri

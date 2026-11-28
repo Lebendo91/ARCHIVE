@@ -63,7 +63,8 @@ d3-force (graphe en SVG) · Lucide. Le détail et les justifications sont dans [
 
 ## Prérequis
 
-**Pour utiliser l'application** (dès qu'un installateur existera) : Windows 11, avec WebView2, présent par défaut.
+**Pour utiliser l'application** : Windows 10 (1809 ou plus récent) ou Windows 11, 64 bits, avec WebView2 (présent
+par défaut sur Windows 11 et sur Windows 10 à jour ; sinon l'installateur le télécharge).
 
 **Pour développer** :
 - Node.js ≥ 22.12 et npm
@@ -78,10 +79,20 @@ GitHub Actions : aucune machine locale n'est nécessaire pour compiler.
 
 ### Obtenir l'application Windows sans rien compiler
 
-Chaque build Windows de la CI (workflow **Windows build**, onglet *Actions* du dépôt) publie en artefact un
-installateur NSIS (`ARCHIVE_x.y.z_x64-setup.exe`) et un installateur MSI. L'application n'est pas encore
-signée : Windows SmartScreen peut afficher un avertissement à l'installation (la signature est traitée en
-Phase 10).
+1. Onglet *Actions* du dépôt → workflow **Windows build** → dernière exécution réussie de la branche `main`.
+2. Télécharger l'artefact `archive-windows-installers-…` et le décompresser.
+3. Lancer **`ARCHIVE_x.y.z_x64-setup.exe`** (installation pour l'utilisateur courant, sans droits
+   d'administrateur) ou le **`.msi`** (installation pour tous les utilisateurs, droits d'administrateur requis).
+
+Chaque build vérifie sur Windows l'installation, le démarrage de l'application installée et la désinstallation.
+
+**Avertissement SmartScreen** : l'application n'est pas encore signée (il faut un certificat de signature de
+code, voir les actions en attente dans [DEVELOPMENT_PROGRESS.md](DEVELOPMENT_PROGRESS.md)). Windows peut afficher
+« Windows a protégé votre ordinateur » : *Informations complémentaires* → *Exécuter quand même*.
+
+**Désinstaller** : Paramètres de Windows → Applications → ARCHIVE → Désinstaller. Vos données ne sont **jamais**
+supprimées par la désinstallation : elles restent dans `%LOCALAPPDATA%\io.github.lebendo91.archive`. Pour tout
+effacer, faites d'abord une sauvegarde (Paramètres › Stockage), puis supprimez ce dossier vous-même.
 
 ### Développer
 
