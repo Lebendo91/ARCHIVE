@@ -31,6 +31,15 @@ Format inspiré de [Keep a Changelog](https://keepachangelog.com/fr/1.1.0/). Le 
   l'appui), mettre de côté les fichiers orphelins (jamais supprimés), reconstruire l'index de recherche. Le détail
   technique de SQLite reste disponible dans un volet repliable.
 
+### Sécurité — Phase 10
+
+- Une sauvegarde piégée ne peut plus remplir le disque : chaque élément est lu au plus jusqu'à sa taille déclarée,
+  l'espace libre est vérifié avant d'écrire quoi que ce soit, et le nombre de problèmes rapportés est plafonné.
+- Dépendances : 4 vulnérabilités transitives de Tauri corrigées par des mises à jour compatibles (`cookie`,
+  `time`, `plist`) ; audit des dépendances (`cargo audit`, `npm audit`) ajouté à la CI.
+- Le prototype des objets JavaScript est gelé dans la fenêtre (`freezePrototype`), contre la pollution de
+  prototype.
+
 ### Corrigé — Phase 10
 
 - La tuile « Ouvrir l'assistant IA » de la Vue d'ensemble restait marquée « Bientôt disponible » alors que

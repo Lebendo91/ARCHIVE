@@ -24,6 +24,7 @@
       }
     ],
     "security": {
+      "freezePrototype": true,
       "csp": {
         "default-src": "'self'",
         "script-src": "'self'",

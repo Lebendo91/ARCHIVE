@@ -3,4 +3,4 @@
 /**
  * Why a file cannot be restored.
  */
-export type BackupProblem = { "kind": "not_a_backup" } | { "kind": "too_new", schema_version: number, } | { "kind": "unexpected_entry", name: string, } | { "kind": "missing_entry", name: string, } | { "kind": "altered", name: string, } | { "kind": "database_damaged" };
+export type BackupProblem = { "kind": "not_a_backup" } | { "kind": "too_new", schema_version: number, } | { "kind": "unexpected_entry", name: string, } | { "kind": "missing_entry", name: string, } | { "kind": "altered", name: string, } | { "kind": "database_damaged" } | { "kind": "not_enough_space", needed: number, available: number, };

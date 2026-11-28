@@ -31,12 +31,21 @@ function useContentsText() {
     ].join(' · ');
 }
 
-function problemText(problem: BackupProblem, t: ReturnType<typeof useI18n>['t']): string {
+function problemText(
+  problem: BackupProblem,
+  t: ReturnType<typeof useI18n>['t'],
+  locale: ReturnType<typeof useI18n>['locale'],
+): string {
   switch (problem.kind) {
     case 'unexpected_entry':
     case 'missing_entry':
     case 'altered':
       return t(`settings.storage.backup.problems.${problem.kind}`, { name: problem.name });
+    case 'not_enough_space':
+      return t('settings.storage.backup.problems.not_enough_space', {
+        needed: formatFileSize(problem.needed, locale),
+        available: formatFileSize(problem.available, locale),
+      });
     default:
       return t(`settings.storage.backup.problems.${problem.kind}`);
   }
@@ -58,7 +67,7 @@ function Problems({ check }: { check: BackupCheck }) {
       </p>
       <ul className="flex list-disc flex-col gap-1 pl-5 text-sm text-fg-secondary">
         {check.problems.map((problem, index) => (
-          <li key={index}>{problemText(problem, t)}</li>
+          <li key={index}>{problemText(problem, t, locale)}</li>
         ))}
       </ul>
     </div>

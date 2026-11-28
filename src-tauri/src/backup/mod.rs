@@ -31,6 +31,10 @@ const MARKER: &str = "restore.json";
 const STAGING: &str = "staging";
 /// A manifest larger than this is not one of ours.
 const MANIFEST_MAX_BYTES: u64 = 64 * 1024 * 1024;
+/// Most problems named by a check: a hostile archive could hold millions of entries.
+const PROBLEMS_MAX: usize = 50;
+/// Free space kept beyond what a check or a restoration writes.
+const SPACE_MARGIN: u64 = 64 * 1024 * 1024;
 
 /// What a backup holds, as counts.
 #[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Serialize, Deserialize, TS)]
@@ -116,6 +120,13 @@ pub enum BackupProblem {
     },
     /// The database of the backup fails its integrity check.
     DatabaseDamaged,
+    /// Not enough free space to check or restore it: nothing was written.
+    NotEnoughSpace {
+        #[ts(type = "number")]
+        needed: u64,
+        #[ts(type = "number")]
+        available: u64,
+    },
 }
 
 /// Outcome of a verification.
@@ -348,6 +359,18 @@ fn managed_entry(name: &str) -> bool {
 /// Checks a backup; with `extract_to`, writes its database and files there on the way (to restore them).
 /// `scratch` is a folder for the copy of the database the integrity check reads.
 pub fn verify(path: &Path, scratch: &Path, extract_to: Option<&Path>) -> AppResult<BackupCheck> {
+    verify_with(path, scratch, extract_to, |folder| {
+        fs4::available_space(folder).ok()
+    })
+}
+
+/// `verify`, with the free space of a folder measured by `available` (`None` when unknown).
+fn verify_with(
+    path: &Path,
+    scratch: &Path,
+    extract_to: Option<&Path>,
+    available: impl Fn(&Path) -> Option<u64>,
+) -> AppResult<BackupCheck> {
     let size_bytes = fs::metadata(path)?.len();
     let not_a_backup = || BackupCheck {
         summary: None,
@@ -365,6 +388,38 @@ pub fn verify(path: &Path, scratch: &Path, extract_to: Option<&Path>) -> AppResu
     let Some(manifest) = manifest.filter(|manifest| manifest.format == FORMAT) else {
         return Ok(not_a_backup());
     };
+    let summary = BackupSummary {
+        app_version: manifest.app_version.clone(),
+        schema_version: manifest.schema_version,
+        created_at: manifest.created_at,
+        contents: manifest.contents,
+        size_bytes,
+    };
+    // What the check writes: the database (to check it), and every entry when it extracts for a restoration. The
+    // sizes are those the manifest declares, and no entry is read beyond its declared size (below).
+    let written = if extract_to.is_some() {
+        std::iter::once(&manifest.database)
+            .chain(manifest.files.iter())
+            .fold(0_u64, |sum, entry| sum.saturating_add(entry.size))
+    } else {
+        manifest.database.size
+    };
+    let folder = extract_to.unwrap_or(scratch);
+    fs::create_dir_all(folder)?;
+    if let Some(free) = available(folder) {
+        let needed = written
+            .saturating_add(written / 20)
+            .saturating_add(SPACE_MARGIN);
+        if free < needed {
+            return Ok(BackupCheck {
+                summary: Some(summary),
+                problems: vec![BackupProblem::NotEnoughSpace {
+                    needed,
+                    available: free,
+                }],
+            });
+        }
+    }
     let mut problems = Vec::new();
     if manifest.schema_version > migrations::latest_version() {
         problems.push(BackupProblem::TooNew {
@@ -379,6 +434,9 @@ pub fn verify(path: &Path, scratch: &Path, extract_to: Option<&Path>) -> AppResu
         .map(|name| name.ok().map(std::borrow::Cow::into_owned))
         .collect();
     for name in names {
+        if problems.len() >= PROBLEMS_MAX {
+            break;
+        }
         let Some(name) = name else {
             problems.push(BackupProblem::UnexpectedEntry {
                 name: "?".to_owned(),
@@ -412,17 +470,20 @@ pub fn verify(path: &Path, scratch: &Path, extract_to: Option<&Path>) -> AppResu
             (None, true) => Some(temporary.clone()),
             (None, false) => None,
         };
+        // One byte more than declared at most: an entry larger than its manifest says is altered, and a hostile
+        // archive (a small file that expands enormously) never writes more than it declared.
+        let mut bounded = (&mut file).take(entry.size.saturating_add(1));
         let (size, sha256) = match &target {
             Some(target) => {
                 if let Some(parent) = target.parent() {
                     fs::create_dir_all(parent)?;
                 }
                 let mut out = BufWriter::new(File::create(target)?);
-                let hashed = copy_hashed(&mut file, &mut out)?;
+                let hashed = copy_hashed(&mut bounded, &mut out)?;
                 out.flush()?;
                 hashed
             }
-            None => copy_hashed(&mut file, &mut io::sink())?,
+            None => copy_hashed(&mut bounded, &mut io::sink())?,
         };
         if size != entry.size || sha256 != entry.sha256 {
             problems.push(BackupProblem::Altered {
@@ -447,14 +508,9 @@ pub fn verify(path: &Path, scratch: &Path, extract_to: Option<&Path>) -> AppResu
         }
     }
     let _ = fs::remove_file(&temporary);
+    problems.truncate(PROBLEMS_MAX);
     Ok(BackupCheck {
-        summary: Some(BackupSummary {
-            app_version: manifest.app_version,
-            schema_version: manifest.schema_version,
-            created_at: manifest.created_at,
-            contents: manifest.contents,
-            size_bytes,
-        }),
+        summary: Some(summary),
         problems,
     })
 }

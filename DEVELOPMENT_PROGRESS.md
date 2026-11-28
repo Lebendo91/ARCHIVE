@@ -905,11 +905,11 @@ Les résultats complets sont dans [docs/ENVIRONMENT_AUDIT.md](docs/ENVIRONMENT_A
 
 ## ▶ Action suivante exacte
 
-**Phase 10** (spec §16 et §21), branche `phase/10-finalisation`. Tâches 10.1 à 10.4 terminées (détail
-ci-dessous). Prochaine tâche : **10.5** (revue de sécurité, spec §18 : lecture des sauvegardes bornée aux tailles
-déclarées et espace disque vérifié avant une restauration — une archive piégée pourrait sinon remplir le disque,
-repéré en 10.4 ; validation de chaque texte libre reçu par les commandes ; `freezePrototype` à essayer ; audit
-des dépendances `cargo audit` et `npm audit` ; CSP et capacités relues ; journal sans contenu ni secret).
+**Phase 10** (spec §16 et §21), branche `phase/10-finalisation`. Tâches 10.1 à 10.5 terminées (détail
+ci-dessous). Prochaine tâche : **10.6** (performances et mémoire : mesures sur un corpus généré de plusieurs
+milliers de documents et de notes — démarrage, import, recherche, graphe, export, sauvegarde, mémoire résidente —
+avec les tests de mesure existants (`src-tauri/src/perf.rs`, ignorés par défaut) ; optimisations seulement là où
+une mesure le justifie ; résultats et méthode consignés).
 
 | # | Tâche | État |
 |---|---|---|
@@ -917,10 +917,28 @@ des dépendances `cargo audit` et `npm audit` ; CSP et capacités relues ; journ
 | 10.2 | Sauvegarde et restauration : commandes natives validées, sauvegarde manuelle, vérification d'intégrité, historique, restauration après confirmation | ✅ |
 | 10.3 | Export : export complet lisible (Markdown des notes, fichiers d'origine, métadonnées JSON) | ✅ |
 | 10.4 | Validation des données et reprise après erreur : contrôle d'intégrité étendu, réparation guidée de l'index, messages clairs | ✅ |
-| 10.5 | Revue de sécurité (capabilities, CSP, entrées des commandes, chemins, journal, secrets) et corrections | ▶ |
-| 10.6 | Performances et mémoire : mesures sur corpus généré, optimisations mesurées | |
+| 10.5 | Revue de sécurité (capabilities, CSP, entrées des commandes, chemins, journal, secrets) et corrections | ✅ |
+| 10.6 | Performances et mémoire : mesures sur corpus généré, optimisations mesurées | ▶ |
 | 10.7 | Packaging Windows : installateurs MSI et NSIS, métadonnées, icônes, identifiant d'application (validation du porteur) | |
 | 10.8 | Audit visuel final, documentation utilisateur, validation (spec §21), CI, fusion | |
+
+### 10.5 — Revue de sécurité (terminée le 2026-11-28)
+
+Bilan détaillé dans ARCHITECTURE §12.1 (spec §18 point par point).
+
+- **Corrigé** : une sauvegarde piégée pouvait remplir le disque (lecture non bornée) : lecture bornée à la taille
+  déclarée, espace libre vérifié avant toute écriture (nouveau problème « espace insuffisant » expliqué dans
+  l'interface), problèmes rapportés plafonnés à 50. Trois tests Rust.
+- **Dépendances** (audit confié à un sous-agent Haiku) : `npm audit` 0 vulnérabilité ; `cargo audit` 4
+  vulnérabilités transitives de Tauri corrigées par `cargo update` compatible (`cookie` 0.18.3, `time` 0.3.55,
+  `plist` 1.10.5) ; 6 avertissements restants, propres à la pile Linux. Job « Dependency audit » ajouté à la CI.
+- **`freezePrototype`** activé, vérifié par trois validations natives : Phase 10 **39/39**, Phase 8 **16/16**,
+  Phase 9 **19/19**.
+- **Script natif de la Phase 8 réparé** : depuis la Phase 9 (nœuds « concept »), une case de plus précède
+  « Suggestions » dans les filtres du graphe ; le script en tenait encore douze (fausse alerte, l'application
+  n'était pas en cause).
+- Relus sans défaut trouvé : capacités et CSP, entrées des commandes (aucun chemin reçu de l'interface), types
+  importables, adresses externes, journal (ni contenu ni secret), secrets, export.
 
 ### 10.4 — Intégrité des données et reprise après erreur (terminée le 2026-11-28)
 

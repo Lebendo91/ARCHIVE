@@ -1491,6 +1491,8 @@ export const en: Dictionary = {
           missing_entry: 'An item is missing: {name}.',
           altered: 'An item was changed since the backup: {name}.',
           database_damaged: 'Its database is damaged.',
+          not_enough_space:
+            'There is not enough free disk space: {needed} are needed, {available} are left. Nothing was written.',
         },
         restoreDialog: {
           title: 'Restore the backup of {date}?',

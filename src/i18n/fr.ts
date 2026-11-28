@@ -1527,6 +1527,8 @@ export const fr = {
           missing_entry: 'Un élément manque\u00a0: {name}.',
           altered: 'Un élément a été modifié depuis la sauvegarde\u00a0: {name}.',
           database_damaged: 'Sa base de données est endommagée.',
+          not_enough_space:
+            'Il n’y a pas assez d’espace libre sur le disque\u00a0: il faut {needed}, il reste {available}. Rien n’a été écrit.',
         },
         restoreDialog: {
           title: 'Restaurer la sauvegarde du {date}\u00a0?',

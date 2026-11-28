@@ -438,3 +438,138 @@ fn a_restoration_failing_half_way_puts_the_data_back() {
     assert!(aside.is_empty(), "no folder left aside: {aside:?}");
     assert!(!folder.paths.restore_dir.exists());
 }
+
+/// The backup's ZIP rewritten by `change`, which receives each entry's name and bytes.
+fn rewritten(original: &Path, target: &Path, mut change: impl FnMut(&str, &mut Vec<u8>)) {
+    let mut source = ZipArchive::new(File::open(original).expect("zip")).expect("archive");
+    let mut writer = ZipWriter::new(File::create(target).expect("create"));
+    for index in 0..source.len() {
+        let mut entry = source.by_index(index).expect("entry");
+        let name = entry.name().expect("name").into_owned();
+        let mut bytes = Vec::new();
+        entry.read_to_end(&mut bytes).expect("read");
+        change(&name, &mut bytes);
+        writer
+            .start_file(name, SimpleFileOptions::default())
+            .expect("start");
+        writer.write_all(&bytes).expect("write");
+    }
+    writer.finish().expect("finish");
+}
+
+#[test]
+fn an_entry_larger_than_declared_is_never_written_beyond_its_size() {
+    let folder = folder();
+    let database = open(&folder.paths);
+    seed(&folder, &database);
+    let root = folder
+        .paths
+        .data_dir
+        .parent()
+        .expect("parent")
+        .to_path_buf();
+    let original = root.join("sauvegarde.zip");
+    create(&database, &folder.paths, &original, |_| {}).expect("backup");
+    // A document that expands far beyond what the manifest declares (like a hostile archive).
+    let inflated = root.join("gonflee.zip");
+    let mut declared = 0;
+    rewritten(&original, &inflated, |name, bytes| {
+        if name.starts_with("files/") {
+            declared = bytes.len();
+            bytes.extend(std::iter::repeat_n(b'A', 4 * 1024 * 1024));
+        }
+    });
+    let staging = root.join("staging");
+    let check = verify(&inflated, &folder.paths.tmp_dir, Some(&staging)).expect("verify");
+    assert!(
+        matches!(check.problems.as_slice(), [BackupProblem::Altered { name }] if name.starts_with("files/")),
+        "{check:?}"
+    );
+    let written: Vec<u64> = fs::read_dir(staging.join("files"))
+        .expect("files")
+        .flat_map(|shard| fs::read_dir(shard.expect("shard").path()).expect("shard"))
+        .map(|file| file.expect("file").metadata().expect("size").len())
+        .collect();
+    assert_eq!(
+        written,
+        vec![u64::try_from(declared).expect("size") + 1],
+        "one byte beyond, no more"
+    );
+}
+
+#[test]
+fn a_restoration_needing_more_space_than_free_writes_nothing() {
+    let folder = folder();
+    let database = open(&folder.paths);
+    seed(&folder, &database);
+    let root = folder
+        .paths
+        .data_dir
+        .parent()
+        .expect("parent")
+        .to_path_buf();
+    let backup = root.join("sauvegarde.zip");
+    create(&database, &folder.paths, &backup, |_| {}).expect("backup");
+    let staging = root.join("staging");
+    let check = verify_with(&backup, &folder.paths.tmp_dir, Some(&staging), |_| {
+        Some(1024)
+    })
+    .expect("verify");
+    assert!(
+        matches!(check.problems.as_slice(), [BackupProblem::NotEnoughSpace { needed, available: 1024 }] if *needed > SPACE_MARGIN),
+        "{check:?}"
+    );
+    assert!(
+        check.summary.is_some(),
+        "the date and contents can still be shown"
+    );
+    assert_eq!(
+        fs::read_dir(&staging).expect("staging").count(),
+        0,
+        "nothing written"
+    );
+    // Unknown free space: the check goes on.
+    assert!(
+        verify_with(&backup, &folder.paths.tmp_dir, None, |_| None)
+            .expect("verify")
+            .valid()
+    );
+}
+
+#[test]
+fn a_hostile_archive_cannot_flood_the_report() {
+    let folder = folder();
+    let database = open(&folder.paths);
+    seed(&folder, &database);
+    let root = folder
+        .paths
+        .data_dir
+        .parent()
+        .expect("parent")
+        .to_path_buf();
+    let original = root.join("sauvegarde.zip");
+    create(&database, &folder.paths, &original, |_| {}).expect("backup");
+    let flooded = root.join("inondee.zip");
+    let mut source = ZipArchive::new(File::open(&original).expect("zip")).expect("archive");
+    let mut writer = ZipWriter::new(File::create(&flooded).expect("create"));
+    for index in 0..source.len() {
+        writer
+            .raw_copy_file(source.by_index(index).expect("entry"))
+            .expect("copy");
+    }
+    for index in 0..500 {
+        writer
+            .start_file(format!("extra-{index}.txt"), SimpleFileOptions::default())
+            .expect("start");
+        writer.write_all(b"x").expect("write");
+    }
+    writer.finish().expect("finish");
+    let check = verify(&flooded, &folder.paths.tmp_dir, None).expect("verify");
+    assert_eq!(check.problems.len(), PROBLEMS_MAX);
+    assert!(
+        check
+            .problems
+            .iter()
+            .all(|problem| matches!(problem, BackupProblem::UnexpectedEntry { .. }))
+    );
+}

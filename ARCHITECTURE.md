@@ -745,7 +745,7 @@ concepts (spec §15.4).
 - **Graphe** : nœuds « concept » (hexagones cyan) reliés aux éléments qui les mentionnent, masqués par défaut,
   activables dans les filtres ; un concept ouvre la recherche de son nom.
 
-## 12. Modèle de sécurité — *Socle implémenté (Phase 1), renforcé à chaque phase*
+## 12. Modèle de sécurité — *Implémenté (Phases 1 à 9), revu en Phase 10*
 
 - **Capabilities Tauri minimales** : aucune permission `fs`, `shell` ni `http` pour la WebView. Seuls les
   plugins nécessaires sont activés (dialogues d'ouverture et d'enregistrement, ouverture externe), avec la portée
@@ -753,7 +753,8 @@ concepts (spec §15.4).
 - **CSP stricte** (`src-tauri/tauri.conf.json`, Phase 1) : `default-src 'self'`, `script-src 'self'`,
   `connect-src ipc: http://ipc.localhost` (aucune connexion externe possible depuis la WebView),
   `img-src 'self' data: blob:`, `font-src 'self' data:`, `worker-src 'self' blob:`, `object-src 'none'`,
-  `frame-src 'none'`, `base-uri 'self'`, `form-action 'none'`. Le schéma `archive:` s'ajoutera en Phase 4.
+  `frame-src 'none'`, `base-uri 'self'`, `form-action 'none'`. Aucun schéma personnalisé : les octets d'un document
+  passent par une commande (`documents_read_range`), pour le document désigné par son identifiant seulement.
   - **Exception justifiée** : `style-src 'self' 'unsafe-inline'`, accompagnée de
     `dangerousDisableAssetCspModification: ["style-src"]`. Les primitives Radix et TipTap (Phase 5)
     positionnent leurs éléments par styles en ligne. Si Tauri ajoutait ses empreintes à `style-src`, le
@@ -763,7 +764,11 @@ concepts (spec §15.4).
     WebSocket de rechargement à chaud).
   - Vérification : l'interface remonte toute violation au journal natif via `securitypolicyviolation`. Le
     binaire de production lancé sous Xvfb n'en a remonté aucune.
-- **Capability** `main-window` : uniquement `core:event:default`. Le protocole `asset:` est désactivé.
+- **Capability** `main-window` : `core:event:default` et `core:window:allow-destroy` (fermer sa propre fenêtre,
+  une fois la note en cours enregistrée). Le protocole `asset:` est désactivé, `withGlobalTauri` aussi.
+- **`freezePrototype`** (Phase 10) : `Object.prototype` est gelé dans la WebView, contre la pollution de prototype.
+  Vérifié sur le binaire de production par les validations natives des Phases 8 (graphe et son worker), 9
+  (assistant, rendu Markdown, flux) et 10 (import pdf.js, éditeur, sauvegarde, export, intégrité).
 - **Entrées** : chaque commande valide ses paramètres (UUID, bornes, énumérations). Les chemins sont canonicalisés
   et doivent désigner des fichiers réguliers. Les chemins internes sont construits à partir des identifiants
   uniquement, ce qui empêche toute traversée de répertoire (spec §18.2).
@@ -771,14 +776,29 @@ concepts (spec §15.4).
   isolée. Un document malformé produit une erreur propre, jamais un plantage.
 - **Secrets** : stockés dans le Credential Manager, jamais journalisés, jamais inclus dans les sauvegardes par
   défaut, jamais transmis au frontend (l'interface sait seulement si une clé est configurée).
-- **Journaux** : `tracing`, fichier à rotation dans `logs/`, sans contenu de document ni secret, avec des
-  identifiants d'erreur pour la corrélation.
+- **Journaux** : `tauri-plugin-log`, `logs/archive.log` (5 Mo, cinq fichiers conservés), sans contenu de document
+  ou de note, sans requête ni réponse de l'assistant, sans secret ; des identifiants et des nombres seulement.
+  Les messages d'erreur techniques peuvent citer un chemin local (le journal reste sur l'appareil).
 - **Vie privée** : aucune télémétrie, aucune synchronisation, aucun envoi automatique. Le seul trafic réseau est
   celui des appels IA déclenchés par l'utilisateur (spec §18.1).
 - **Comportement d'application de bureau** (production) : les raccourcis de rechargement et d'impression
   sont bloqués, et le menu contextuel natif est limité aux champs éditables et au texte sélectionné. L'effet
   réel sous WebView2 sera vérifié sur Windows.
-- **Dépendances** : `cargo audit` et `npm audit` dans la CI (au plus tard en Phase 10).
+- **Dépendances** : job « Dependency audit » de la CI (Phase 10) : `npm audit --omit=dev` (toute vulnérabilité
+  des dépendances livrées fait échouer) et `cargo audit` (toute vulnérabilité fait échouer).
+
+### 12.1 Revue de sécurité de la Phase 10 (spec §18)
+
+| Point | Constat | Suite |
+|---|---|---|
+| Capacités, CSP | Conformes ci-dessus ; aucune violation remontée par les validations natives | — |
+| Entrées des commandes | Aucune commande ne reçoit de chemin de l'interface : chemins issus des dialogues du cœur ou des événements de glisser-déposer du système. Identifiants UUID vérifiés ; requêtes de recherche (500 caractères, 300 pour l'historique), clés (8 à 512 caractères), Markdown (10 Mo), noms et titres bornés ; types de relation sur liste blanche ; adresses externes : `http`/`https` avec hôte et `mailto` seulement, 2 048 caractères | — |
+| Fichiers importés | Types de documents seulement (aucun exécutable), signature vérifiée, 512 Mo au plus, extraction bornée ; ouverts par l'application du système, jamais exécutés par ARCHIVE | — |
+| Sauvegardes reçues | Entrées et chemins vérifiés (pas de traversée), empreintes recalculées. **Corrigé** : chaque entrée n'est plus lue au-delà de sa taille déclarée (+1 octet), l'espace libre est vérifié avant d'écrire quoi que ce soit (une archive piégée ne peut plus remplir le disque), au plus 50 problèmes rapportés | Tests Rust |
+| Export | Nouveau dossier seulement, jamais dans les données d'ARCHIVE, noms rendus sûrs, cellules CSV protégées contre les formules | — |
+| Interface | Aucun `innerHTML`, `eval` ni `new Function` ; Markdown de l'assistant rendu par React sans HTML | `freezePrototype` activé |
+| Secrets | Gestionnaire d'identifiants de Windows ; jamais en base, au journal, dans une sauvegarde ou un export (vérifié par les validations natives) | — |
+| Dépendances | `npm audit` : 0 vulnérabilité. `cargo audit` : 4 vulnérabilités transitives via Tauri (`cookie` 0.18.2, `time` 0.3.45, `quick-xml` 0.38.4 par `plist` 1.8.0) **corrigées** par des mises à jour compatibles (`cookie` 0.18.3, `time` 0.3.55, `plist` 1.10.5). Restent 6 avertissements sans correctif publié (`proc-macro-error`, `glib` 0.18 dans la pile GTK de Linux ; `zbus_names`, `zvariant`, `zvariant_derive` par D-Bus sous Linux ; `chrono` sans chemin de dépendance trouvé) : code Linux, absent de la cible Windows | Job d'audit en CI |
 
 ## 13. Tests et assurance qualité
 
