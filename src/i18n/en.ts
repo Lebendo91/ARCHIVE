@@ -1546,13 +1546,57 @@ export const en: Dictionary = {
         diskFreeValue: '{free} of {total}',
         unknown: 'Information unavailable',
       },
-      integrityTitle: 'Database integrity',
+      integrityTitle: 'Data integrity',
       integrityDescription:
-        'Checks the structure of the database and the consistency of the links between items.',
+        'Checks the database, the copy of each document and the search index. Nothing is changed without your consent.',
       integrityRun: 'Check integrity',
       integrityOk: 'No problem found.',
+      integrityChecked: {
+        one: '{count} document checked with its file, as well as the database and the search index.',
+        other:
+          '{count} documents checked with their files, as well as the database and the search index.',
+      },
       integrityProblems: 'Problems found: {count}',
       integrityCheckedAt: 'Checked on {date}.',
+      integrity: {
+        databaseDamaged:
+          'The database is damaged. ARCHIVE does not change it: if items are missing or no longer open, restore a recent backup.',
+        technicalDetail: 'Technical detail',
+        brokenReferences: {
+          one: 'One item refers to an item that no longer exists ({table}). A recent backup can restore it.',
+          other:
+            '{count} items refer to items that no longer exist ({table}). A recent backup can restore them.',
+        },
+        missingFile: 'The copy of the document “{title}” cannot be found.',
+        alteredFile:
+          'The copy of the document “{title}” no longer matches the imported file (changed or damaged).',
+        inTrash: 'It is in the trash.',
+        moreFiles: {
+          one: 'One more document has a missing or changed copy.',
+          other: '{count} more documents have a missing or changed copy.',
+        },
+        unreferencedFiles: {
+          one: 'One file ({size}) of the documents folder belongs to no document.',
+          other: '{count} files ({size}) of the documents folder belong to no document.',
+        },
+        searchIndex:
+          'The search index is incomplete: searches may miss results (items absent: {missing}, outdated entries: {stale}).',
+        relink: 'Find the file…',
+        openDocument: 'Open the document',
+        setAside: 'Set aside',
+        rebuild: 'Rebuild the index',
+        relinked: 'The copy of “{title}” is restored.',
+        notTheSameFile:
+          'This file is not the document’s: its content is different. Nothing was changed.',
+        setAsideDone: {
+          one: 'One file set aside in {folder}. Nothing was deleted.',
+          other: '{count} files set aside in {folder}. Nothing was deleted.',
+        },
+        rebuilt: {
+          one: 'Search index rebuilt: {count} item indexed.',
+          other: 'Search index rebuilt: {count} items indexed.',
+        },
+      },
       unavailable: 'Storage information is only available in the desktop application.',
     },
     ai: {

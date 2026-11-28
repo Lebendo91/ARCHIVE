@@ -25,11 +25,20 @@ Format inspiré de [Keep a Changelog](https://keepachangelog.com/fr/1.1.0/). Le 
   avec leurs métadonnées en en-tête ; des tableaux CSV (documents, notes, espaces, relations) ; un fichier
   `archive.json` complet. Ni la corbeille ni aucune clé n'y figurent ; un fichier manquant est signalé.
 
+- Contrôle d'intégrité des données étendu (Paramètres › Stockage) : base de données, copie de chaque document,
+  fichiers qu'aucun document ne désigne et index de recherche ; chaque problème est expliqué en mots simples, avec
+  sa réparation sûre : retrouver un fichier perdu (accepté seulement s'il est identique à l'original, empreinte à
+  l'appui), mettre de côté les fichiers orphelins (jamais supprimés), reconstruire l'index de recherche. Le détail
+  technique de SQLite reste disponible dans un volet repliable.
+
 ### Corrigé — Phase 10
 
 - La tuile « Ouvrir l'assistant IA » de la Vue d'ensemble restait marquée « Bientôt disponible » alors que
   l'assistant existe depuis la Phase 9 : elle ouvre désormais l'assistant.
 - « 7 fichier(s) » dans Paramètres › Stockage : vraies formes du singulier et du pluriel.
+- Le contrôle d'intégrité pouvait signaler à tort un index de recherche endommagé (« fts5: checksum mismatch »)
+  après des modifications : il s'exécute désormais sur une connexion neuve. Les données et la recherche n'étaient
+  pas touchées.
 
 ### Ajouté — Phase 9 : Assistant IA (2026-11-23)
 

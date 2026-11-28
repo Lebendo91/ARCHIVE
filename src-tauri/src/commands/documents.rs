@@ -227,6 +227,55 @@ pub async fn documents_export(
     .await
 }
 
+/// Puts back the managed copy of a document, missing or damaged, from a file the user chooses: only if it is the
+/// very same file (same SHA-256 as at import). `None` when the dialog is cancelled, `false` when the file chosen
+/// is another one (nothing changes). The chosen file is only read.
+#[tauri::command]
+pub async fn documents_relink_file(
+    app: AppHandle,
+    window: Window,
+    state: State<'_, AppState>,
+    id: String,
+) -> AppResult<Option<bool>> {
+    validate_id(&id, "document id")?;
+    let database = state.database()?;
+    let store = state.storage.clone();
+    let document = blocking("documents_relink_file", move || {
+        database.read(|connection| documents::get(connection, &id))
+    })
+    .await?;
+    let extension = document.file_extension.clone();
+    let picked = tauri::async_runtime::spawn_blocking(move || {
+        app.dialog()
+            .file()
+            .set_parent(&window)
+            .add_filter(&extension, &[extension.as_str()])
+            .blocking_pick_file()
+    })
+    .await
+    .map_err(|error| AppError::Internal(format!("file dialog failed: {error}")))?;
+    let Some(source) = picked.and_then(|file| file.into_path().ok()) else {
+        return Ok(None);
+    };
+    blocking("documents_relink_file", move || {
+        let restored =
+            store.restore_copy(&source, &document.stored_filename, &document.content_hash)?;
+        if restored {
+            log::info!(
+                "managed copy of document {} put back from the same file",
+                document.id
+            );
+        } else {
+            log::info!(
+                "the file chosen for document {} is another one: nothing changed",
+                document.id
+            );
+        }
+        Ok(Some(restored))
+    })
+    .await
+}
+
 /// Largest number of bytes returned by one `documents_read_range` call.
 pub const READ_CHUNK_MAX: u32 = 16 * 1024 * 1024;
 

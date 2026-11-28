@@ -262,7 +262,8 @@ Règles qui en découlent :
   une écriture longue.
 - À chaque connexion : `PRAGMA foreign_keys = ON`, `busy_timeout = 5000` ; pour l'écriture,
   `journal_mode = WAL` (vérifié) et `synchronous = NORMAL`.
-- Contrôles d'intégrité (`PRAGMA integrity_check`, `foreign_key_check`) exposés dans Paramètres › Stockage.
+- Contrôles d'intégrité exposés dans Paramètres › Stockage, étendus en Phase 10 aux copies des documents et à l'index
+  de recherche (§7.2).
 
 ### 6.2 Conventions
 
@@ -426,6 +427,29 @@ La variable `ARCHIVE_DATA_DIR` le remplace pour les tests et le développement.
     le reste est exporté.
   - Commandes : `export_notes_source`, `export_create` (dialogue de dossier du cœur, progression par `Channel`),
     `export_reveal` (le dernier export de la session, gardé par le cœur : l'interface n'envoie jamais de chemin).
+
+### 7.2 Intégrité des données et réparations — *Implémenté (Phase 10)*
+
+Le contrôle (`integrity/`, Paramètres › Stockage, spec §5.2 et §18.4) **ne fait que lire** ; il rend des problèmes
+typés que l'interface explique en mots simples, chacun avec la réparation sûre qu'il permet :
+
+| Problème | Détection | Réparation proposée |
+|---|---|---|
+| Base endommagée | `PRAGMA integrity_check` (structure, et cohérence des tables FTS5) | Aucune automatique : restaurer une sauvegarde ; le détail de SQLite est dans un volet « Détail technique » et dans le journal |
+| Références rompues | `pragma_foreign_key_check`, regroupé par table | Aucune automatique (même conseil) |
+| Copie d'un document introuvable ou modifiée | Existence et taille de chaque copie gérée (corbeille comprise) | « Retrouver le fichier… » : le fichier choisi (dialogue du cœur) est copié à part, son SHA-256 comparé à celui de l'import ; la copie n'est remplacée que s'il est identique |
+| Fichiers qu'aucun document ne désigne | Copies gérées sans document, de plus de dix minutes (jamais un import en cours) | « Mettre de côté » : déplacés dans `backups/unreferenced-files-<date>/`, jamais supprimés |
+| Index de recherche incomplet | Éléments sans entrée d'index, entrées d'éléments disparus | « Reconstruire l'index » : données dérivées, reconstruites depuis les documents, notes, espaces et étiquettes |
+
+- Cinquante documents au plus sont nommés, les autres comptés. Après chaque réparation, le contrôle est relancé.
+- Le contrôle s'exécute sur une **connexion SQLite neuve** (`Database::read_fresh`). La validation native a montré
+  qu'après des écritures par la connexion d'écriture, le contrôle FTS5 de SQLite 3.54, exécuté sur une connexion de
+  lecture ouverte depuis longtemps, signalait « fts5: checksum mismatch » alors que l'index était sain (une
+  connexion neuve et celle d'écriture le voyaient cohérent). Les requêtes de recherche n'en souffrent pas
+  (vérifié : un mot écrit est retrouvé par tous les lecteurs). Un test Rust reproduit le cas et échoue sans ce
+  choix.
+- Commandes : `database_check_integrity`, `integrity_rebuild_search_index`, `integrity_set_aside_files`,
+  `documents_relink_file`. Aucune ne reçoit de chemin de l'interface.
 
 ## 8. Pipeline d'import et moteur de mémoire — *Implémenté (Phases 4 et 7)*
 

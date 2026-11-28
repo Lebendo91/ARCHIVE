@@ -64,6 +64,13 @@ FIRST_VERIFY = (1038, 593)
 FIRST_RESTORE = (1143, 593)
 # The export card, last of the page: its button once the page is scrolled to its end.
 EXPORT = (913, 819)
+# Settings › Storage scrolled by this many wheel steps from its top: the integrity card in view.
+INTEGRITY_SCROLL = 6
+CHECK_INTEGRITY = (1205, 356)
+# The action of the first problem listed: « Find the file… » (one-line message), « Set aside » (one-line
+# message), « Rebuild the index » (two-line message).
+FIRST_ACTION = (652, 510)
+FIRST_ACTION_TWO_LINES = (652, 530)
 # « Home » and « Open » in the GTK folder dialog (1096×822 at the top left, without window manager).
 FOLDER_DIALOG_HOME = (57, 59)
 FOLDER_DIALOG_OPEN = (1046, 798)
@@ -99,6 +106,14 @@ def write_note(session: phase8.Session, title: str) -> None:
     time.sleep(3)  # autosave
 
 
+def type_path(session: phase8.Session, path: str) -> None:
+    """Types a path in a GTK dialog. Its leading « / » opens GTK's path completion, which can swallow the next key:
+    a pause after it."""
+    session.type(path[:1])
+    time.sleep(0.8)
+    session.type(path[1:])
+
+
 def save_dialog(session: phase8.Session, target: pathlib.Path, before: set[str]) -> bool:
     """In the GTK save dialog opened by the core: the whole path in the name field, then Enter."""
     opened = wait_for(lambda: bool(set(session.windows()) - before), timeout=15)
@@ -107,7 +122,7 @@ def save_dialog(session: phase8.Session, target: pathlib.Path, before: set[str])
     session.run("xdotool", "mousemove", "600", "400")
     time.sleep(0.5)
     session.key("ctrl+a")
-    session.type(str(target))
+    type_path(session, str(target))
     session.key("Return", pause=1.0)
     return opened
 
@@ -208,6 +223,98 @@ def export_checks(exports: pathlib.Path, documents: pathlib.Path, imported: int)
     )
 
 
+def file_dialog(session: phase8.Session, target: pathlib.Path, before: set[str]) -> bool:
+    """In the GTK file dialog opened by the core: the whole path in the location field, then Enter."""
+    opened = wait_for(lambda: bool(set(session.windows()) - before), timeout=15)
+    time.sleep(2)
+    session.run("xdotool", "mousemove", "600", "400")
+    time.sleep(0.5)
+    session.key("ctrl+l")
+    type_path(session, str(target))
+    session.key("Return", pause=1.5)
+    if set(session.windows()) - before:
+        session.key("Return", pause=1.5)
+    return opened and not set(session.windows()) - before
+
+
+def scroll_down(session: phase8.Session, steps: int) -> None:
+    session.run("xdotool", "mousemove", str(CONTENT[0]), str(CONTENT[1]))
+    session.run("xdotool", "click", "--repeat", str(steps), "--delay", "60", "5")
+    time.sleep(1.0)
+
+
+def integrity(session: phase8.Session, data_dir: pathlib.Path, documents: pathlib.Path,
+              workdir: pathlib.Path) -> None:
+    """4. ARCHIVE closed: a managed copy lost, a file left behind an hour ago, the notes out of the search index.
+    The integrity check names each problem; the repairs put the copy back from the very same file only, set the
+    left file aside (never deleted) and build the index again."""
+    with session.database() as db:
+        stored = db.execute(
+            "SELECT stored_filename FROM documents WHERE original_filename = 'fiche-ne555.pdf'"
+        ).fetchone()[0]
+        db.execute("DELETE FROM search_entries WHERE entity_type = 'note'")
+    original = documents / "fiche-ne555.pdf"
+    managed = data_dir / "files" / stored.split(".")[0][-2:] / stored
+    managed.unlink()
+    leftover = data_dir / "files" / "aa" / f"{uuid.uuid4()}.pdf"
+    leftover.parent.mkdir(exist_ok=True)
+    leftover.write_bytes(b"left behind")
+    hour_ago = time.time() - 3600
+    os.utime(leftover, (hour_ago, hour_ago))
+    other = workdir / "autre.pdf"
+    other.write_bytes(b"%PDF-1.4 another file")
+
+    process = session.launch()
+    session.click(SIDEBAR_SETTINGS, pause=1.5)
+    session.click(SETTINGS_STORAGE, pause=2.0)
+    scroll_down(session, INTEGRITY_SCROLL)
+    session.shot("10-integrity-card")
+    session.click(CHECK_INTEGRITY, pause=4.0)
+    session.shot("11-integrity-problems")
+
+    before = set(session.windows())
+    session.click(FIRST_ACTION, pause=0.5)
+    check("« Find the file… » opens the core's file dialog", file_dialog(session, other, before))
+    time.sleep(2.0)
+    session.shot("12-another-file-refused")
+    check("another file does not replace the lost copy", not managed.exists())
+    before = set(session.windows())
+    session.click(FIRST_ACTION, pause=0.5)
+    file_dialog(session, original, before)
+    wait_for(managed.exists, timeout=10)
+    check(
+        "the very same file puts the lost copy back, and stays where it was",
+        managed.exists() and managed.read_bytes() == original.read_bytes() and original.exists(),
+    )
+    time.sleep(3.0)  # the check runs again
+    session.shot("13-copy-restored")
+
+    session.click(FIRST_ACTION, pause=4.0)
+    kept = list((data_dir / "backups").glob(f"unreferenced-files-*/aa/{leftover.name}"))
+    check(
+        "the file no document refers to is set aside in the backups folder, never deleted",
+        not leftover.exists() and len(kept) == 1 and kept[0].read_bytes() == b"left behind",
+        kept,
+    )
+    session.shot("14-set-aside")
+
+    session.click(FIRST_ACTION_TWO_LINES, pause=4.0)
+    indexed = session.count("SELECT count(*) FROM search_entries WHERE entity_type = 'note' AND index_name = 'title'")
+    notes = session.count("SELECT count(*) FROM notes")
+    check("the search index is built again", indexed == notes and notes > 0, (indexed, notes))
+    session.shot("15-integrity-sound")
+    session.stop(process)
+
+
+def stop_pid(pid: int) -> None:
+    try:
+        os.kill(pid, signal.SIGTERM)
+    except ProcessLookupError:
+        return
+    wait_for(lambda: not pathlib.Path(f"/proc/{pid}").exists(), timeout=20)
+    time.sleep(1)
+
+
 def restarted_pid(old: int) -> int | None:
     found = subprocess.run(["pgrep", "-f", str(phase8.BINARY)], capture_output=True, text=True, check=False)
     pids = [int(pid) for pid in found.stdout.split() if int(pid) != old]
@@ -233,6 +340,7 @@ def main() -> int:
     exports = workdir / "Exports"
     exports.mkdir()
     restarted: int | None = None
+    only_integrity = "--only-integrity" in sys.argv
     try:
         session = phase8.Session(data_dir, documents)
 
@@ -245,6 +353,9 @@ def main() -> int:
         imported = session.count("SELECT count(*) FROM documents")
         check(f"the {len(phase8.FIXTURE_FILES)} files are imported", imported == len(phase8.FIXTURE_FILES), imported)
         seed_provider(session)
+        if only_integrity:
+            integrity(session, data_dir, documents, workdir)
+            return report(data_dir, workdir, xvfb, None, only_integrity)
 
         # 2. The key for the session, then the backup.
         process = session.launch()
@@ -349,28 +460,47 @@ def main() -> int:
         session.click(SETTINGS_STORAGE, pause=2.0)
         scroll_to_end(session)
         session.shot("09-history-after-restoration")
+        stop_pid(restarted)
+        restarted = None
+
+        integrity(session, data_dir, documents, workdir)
     finally:
-        if restarted is not None:
-            try:
-                os.kill(restarted, signal.SIGTERM)
-                time.sleep(2)
-            except ProcessLookupError:
-                pass
-        xvfb.terminate()
-        log = (data_dir / "logs" / "archive.log").read_text(encoding="utf-8") if (data_dir / "logs" / "archive.log").exists() else ""
-        if (data_dir / "logs").exists():
-            shutil.copytree(data_dir / "logs", OUT / "logs", dirs_exist_ok=True)
-        shutil.rmtree(workdir, ignore_errors=True)
-    check("the log records the backup, its verification, the export and the restoration",
-          "backup created:" in log and "verified: valid" in log and "export written:" in log
-          and "restoration of backup" in log and "restored; the replaced data is in backups/before-restore-" in log)
+        if not only_integrity:
+            report(data_dir, workdir, xvfb, restarted, only_integrity)
+    failed = [name for name, ok in phase8.checks if not ok]
+    print(f"\n{len(phase8.checks) - len(failed)}/{len(phase8.checks)} checks passed")
+    return 1 if failed else 0
+
+
+def report(data_dir: pathlib.Path, workdir: pathlib.Path, xvfb: subprocess.Popen[bytes], restarted: int | None,
+           only_integrity: bool) -> int:
+    """Stops what runs, keeps the log, removes the temporary folder, and checks the log."""
+    if restarted is not None:
+        stop_pid(restarted)
+    xvfb.terminate()
+    log_file = data_dir / "logs" / "archive.log"
+    log = log_file.read_text(encoding="utf-8") if log_file.exists() else ""
+    if (data_dir / "logs").exists():
+        shutil.copytree(data_dir / "logs", OUT / "logs", dirs_exist_ok=True)
+    shutil.rmtree(workdir, ignore_errors=True)
+    if not only_integrity:
+        check("the log records the backup, its verification, the export and the restoration",
+              "backup created:" in log and "verified: valid" in log and "export written:" in log
+              and "restoration of backup" in log and "restored; the replaced data is in backups/before-restore-" in log)
+    check(
+        "the log records the repairs",
+        "put back from the same file" in log and "is another one: nothing changed" in log
+        and "unreferenced managed files set aside" in log and "search index built again" in log,
+    )
     check("the key is nowhere in the log", KEY not in log)
     errors = [line for line in log.splitlines() if "[ERROR]" in line]
     check("no error in the log", not errors, errors[:3])
     check("no Content Security Policy violation reported", "CSP violation" not in log)
-    failed = [name for name, ok in phase8.checks if not ok]
-    print(f"\n{len(phase8.checks) - len(failed)}/{len(phase8.checks)} checks passed")
-    return 1 if failed else 0
+    if only_integrity:
+        failed = [name for name, ok in phase8.checks if not ok]
+        print(f"\n{len(phase8.checks) - len(failed)}/{len(phase8.checks)} checks passed")
+        return 1 if failed else 0
+    return 0
 
 
 if __name__ == "__main__":

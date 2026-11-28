@@ -1585,13 +1585,58 @@ export const fr = {
         diskFreeValue: '{free} sur {total}',
         unknown: 'Information indisponible',
       },
-      integrityTitle: 'Intégrité de la base de données',
+      integrityTitle: 'Intégrité des données',
       integrityDescription:
-        'Vérifie la structure de la base et la cohérence des liens entre les éléments.',
+        'Vérifie la base de données, la copie de chaque document et l’index de recherche. Rien n’est modifié sans votre accord.',
       integrityRun: 'Vérifier l’intégrité',
       integrityOk: 'Aucun problème détecté.',
+      integrityChecked: {
+        one: '{count} document vérifié avec son fichier, ainsi que la base de données et l’index de recherche.',
+        other:
+          '{count} documents vérifiés avec leur fichier, ainsi que la base de données et l’index de recherche.',
+      },
       integrityProblems: 'Problèmes détectés\u00a0: {count}',
       integrityCheckedAt: 'Vérification effectuée le {date}.',
+      integrity: {
+        databaseDamaged:
+          'La base de données est endommagée. ARCHIVE ne la modifie pas\u00a0: si des éléments manquent ou ne s’ouvrent plus, restaurez une sauvegarde récente.',
+        technicalDetail: 'Détail technique',
+        brokenReferences: {
+          one: 'Un élément fait référence à un élément qui n’existe plus ({table}). Une sauvegarde récente peut le rétablir.',
+          other:
+            '{count} éléments font référence à des éléments qui n’existent plus ({table}). Une sauvegarde récente peut les rétablir.',
+        },
+        missingFile: 'La copie du document «\u00a0{title}\u00a0» est introuvable.',
+        alteredFile:
+          'La copie du document «\u00a0{title}\u00a0» ne correspond plus au fichier importé (modifiée ou endommagée).',
+        inTrash: 'Il est dans la corbeille.',
+        moreFiles: {
+          one: 'Un autre document a une copie introuvable ou modifiée.',
+          other: '{count} autres documents ont une copie introuvable ou modifiée.',
+        },
+        unreferencedFiles: {
+          one: 'Un fichier ({size}) du dossier des documents ne correspond à aucun document.',
+          other:
+            '{count} fichiers ({size}) du dossier des documents ne correspondent à aucun document.',
+        },
+        searchIndex:
+          'L’index de recherche est incomplet\u00a0: la recherche peut manquer des résultats (éléments absents\u00a0: {missing}, entrées périmées\u00a0: {stale}).',
+        relink: 'Retrouver le fichier…',
+        openDocument: 'Ouvrir le document',
+        setAside: 'Mettre de côté',
+        rebuild: 'Reconstruire l’index',
+        relinked: 'La copie de «\u00a0{title}\u00a0» est rétablie.',
+        notTheSameFile:
+          'Ce fichier n’est pas celui du document\u00a0: son contenu est différent. Rien n’a été modifié.',
+        setAsideDone: {
+          one: 'Un fichier mis de côté dans {folder}. Rien n’a été supprimé.',
+          other: '{count} fichiers mis de côté dans {folder}. Rien n’a été supprimé.',
+        },
+        rebuilt: {
+          one: 'Index de recherche reconstruit\u00a0: {count} élément indexé.',
+          other: 'Index de recherche reconstruit\u00a0: {count} éléments indexés.',
+        },
+      },
       unavailable:
         'Les informations de stockage ne sont disponibles que dans l’application de bureau.',
     },

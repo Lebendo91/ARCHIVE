@@ -10,6 +10,7 @@ pub mod db;
 pub mod error;
 pub mod export;
 pub mod import;
+pub mod integrity;
 mod logging;
 pub mod memory;
 pub mod paths;
@@ -164,6 +165,9 @@ pub fn run() {
             commands::backup::backup_restore,
             commands::backup::backup_forget,
             commands::backup::backup_reveal,
+            commands::storage::integrity_rebuild_search_index,
+            commands::storage::integrity_set_aside_files,
+            commands::documents::documents_relink_file,
             commands::export::export_notes_source,
             commands::export::export_create,
             commands::export::export_reveal,

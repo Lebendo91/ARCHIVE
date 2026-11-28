@@ -6,11 +6,11 @@ use tauri::State;
 use ts_rs::TS;
 
 use super::blocking;
-use crate::db::integrity::{self, IntegrityReport};
 use crate::error::{AppError, AppResult};
+use crate::integrity::{self, IntegrityReport, SetAside};
 use crate::paths::AppPaths;
 use crate::state::AppState;
-use crate::storage::{self, directory_usage};
+use crate::storage::{self, FileStore, directory_usage};
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, TS)]
 #[serde(rename_all = "camelCase")]
@@ -105,8 +105,38 @@ pub async fn storage_open_folder(
 #[tauri::command]
 pub async fn database_check_integrity(state: State<'_, AppState>) -> AppResult<IntegrityReport> {
     let database = state.database()?;
+    let store = FileStore::new(&state.paths);
     blocking("database_check_integrity", move || {
-        database.read(integrity::check)
+        database.read_fresh(|connection| integrity::check(connection, &store))
+    })
+    .await
+}
+
+/// Builds the search index again (derived data). Returns the number of items indexed.
+#[tauri::command]
+pub async fn integrity_rebuild_search_index(state: State<'_, AppState>) -> AppResult<usize> {
+    let database = state.database()?;
+    blocking("integrity_rebuild_search_index", move || {
+        let started = std::time::Instant::now();
+        let count = database.write(integrity::rebuild_search_index)?;
+        log::info!(
+            "search index built again: {count} items in {} ms",
+            started.elapsed().as_millis()
+        );
+        Ok(count)
+    })
+    .await
+}
+
+/// Moves the managed files no document refers to into the backups folder. Nothing is deleted.
+#[tauri::command]
+pub async fn integrity_set_aside_files(state: State<'_, AppState>) -> AppResult<SetAside> {
+    let database = state.database()?;
+    let store = state.storage.clone();
+    let backups_dir = state.paths.backups_dir.clone();
+    blocking("integrity_set_aside_files", move || {
+        database
+            .read(|connection| integrity::set_aside_unreferenced(connection, &store, &backups_dir))
     })
     .await
 }

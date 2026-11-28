@@ -364,6 +364,113 @@ describe('export', () => {
   });
 });
 
+describe('integrity of the data', () => {
+  it('says the data is sound, with what was checked', async () => {
+    mockNativeRuntime({}, { core: { documents: [seedDocument('cours.pdf')] } });
+    const { user } = renderApp('/settings/storage');
+    await user.click(await screen.findByRole('button', { name: 'Vérifier l’intégrité' }));
+    expect(await screen.findByText('Aucun problème détecté.')).toBeInTheDocument();
+    expect(
+      screen.getByText(
+        '1 document vérifié avec son fichier, ainsi que la base de données et l’index de recherche.',
+      ),
+    ).toBeInTheDocument();
+  });
+
+  it('repairs what can be repaired safely, then checks again', async () => {
+    const lost = seedDocument('perdu.pdf', { title: 'Cours perdu' });
+    const { calls } = mockNativeRuntime(
+      {},
+      {
+        core: {
+          documents: [lost],
+          integrityProblems: [
+            {
+              kind: 'missing_file',
+              documentId: lost.document.id,
+              title: 'Cours perdu',
+              inTrash: false,
+            },
+            { kind: 'unreferenced_files', count: 2, bytes: 2048 },
+            { kind: 'search_index', missing: 1, stale: 0 },
+          ],
+          relinkPicks: ['other', 'same'],
+        },
+      },
+    );
+    const { user } = renderApp('/settings/storage');
+    await user.click(await screen.findByRole('button', { name: 'Vérifier l’intégrité' }));
+    expect(await screen.findByText('Problèmes détectés : 3')).toBeInTheDocument();
+    expect(
+      screen.getByText('La copie du document « Cours perdu » est introuvable.'),
+    ).toBeInTheDocument();
+    expect(screen.getByRole('link', { name: 'Ouvrir le document' })).toHaveAttribute(
+      'href',
+      `/library/${lost.document.id}`,
+    );
+
+    // The search index, built again from the data.
+    await user.click(screen.getByRole('button', { name: 'Reconstruire l’index' }));
+    expect(
+      await screen.findByText('Index de recherche reconstruit : 1 élément indexé.'),
+    ).toBeInTheDocument();
+    expect(await screen.findByText('Problèmes détectés : 2')).toBeInTheDocument();
+
+    // The files no document refers to, set aside: nothing is deleted.
+    await user.click(screen.getByRole('button', { name: 'Mettre de côté' }));
+    expect(
+      (
+        await screen.findAllByText(
+          /^2 fichiers mis de côté dans .*unreferenced-files-.*\. Rien n’a été supprimé\.$/,
+        )
+      ).length,
+    ).toBeGreaterThan(0);
+    expect(await screen.findByText('Problèmes détectés : 1')).toBeInTheDocument();
+
+    // Another file is refused; the very same file puts the copy back.
+    await user.click(screen.getByRole('button', { name: 'Retrouver le fichier…' }));
+    expect(
+      await screen.findByText(
+        'Ce fichier n’est pas celui du document : son contenu est différent. Rien n’a été modifié.',
+      ),
+    ).toBeInTheDocument();
+    await waitFor(() => {
+      expect(screen.getByRole('button', { name: 'Retrouver le fichier…' })).toBeEnabled();
+    });
+    expect(screen.getByText('Problèmes détectés : 1')).toBeInTheDocument();
+    await user.click(screen.getByRole('button', { name: 'Retrouver le fichier…' }));
+    expect(
+      await screen.findByText('La copie de « Cours perdu » est rétablie.'),
+    ).toBeInTheDocument();
+    expect(await screen.findByText('Aucun problème détecté.')).toBeInTheDocument();
+    expect(
+      calls.filter((call) => call.command === 'documents_relink_file').map((call) => call.args?.id),
+    ).toEqual([lost.document.id, lost.document.id]);
+  });
+
+  it('explains a damaged database and keeps the technical detail apart', async () => {
+    mockNativeRuntime(
+      {},
+      {
+        core: {
+          integrityProblems: [
+            { kind: 'database_damaged', detail: '*** in database main ***\nPage 12: btree' },
+          ],
+        },
+      },
+    );
+    const { user } = renderApp('/settings/storage');
+    await user.click(await screen.findByRole('button', { name: 'Vérifier l’intégrité' }));
+    expect(
+      await screen.findByText(
+        'La base de données est endommagée. ARCHIVE ne la modifie pas : si des éléments manquent ou ne s’ouvrent plus, restaurez une sauvegarde récente.',
+      ),
+    ).toBeInTheDocument();
+    const detail = screen.getByText('Détail technique');
+    expect(detail.closest('details')).toHaveTextContent('Page 12: btree');
+  });
+});
+
 describe('restoration at start', () => {
   const KEPT =
     'C:\\Users\\Alice\\AppData\\Local\\io.github.lebendo91.archive\\backups\\before-restore-1';

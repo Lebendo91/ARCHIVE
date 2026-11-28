@@ -38,6 +38,7 @@ import type { ImportProgress } from '@/types/bindings/ImportProgress';
 import type { ImportSummary } from '@/types/bindings/ImportSummary';
 import type { ImportTarget } from '@/types/bindings/ImportTarget';
 import type { IntegrityReport } from '@/types/bindings/IntegrityReport';
+import type { SetAside } from '@/types/bindings/SetAside';
 import type { LinkTarget } from '@/types/bindings/LinkTarget';
 import type { MarkdownFile } from '@/types/bindings/MarkdownFile';
 import type { NewNote } from '@/types/bindings/NewNote';
@@ -90,6 +91,8 @@ export interface CommandSignatures {
   storage_overview: { args: undefined; result: StorageOverview };
   storage_open_folder: { args: { folder: StorageFolder }; result: null };
   database_check_integrity: { args: undefined; result: IntegrityReport };
+  integrity_rebuild_search_index: { args: undefined; result: number };
+  integrity_set_aside_files: { args: undefined; result: SetAside };
   workspaces_list: { args: { includeArchived: boolean }; result: WorkspaceSummary[] };
   workspaces_get: { args: { id: string }; result: WorkspaceDetail };
   workspaces_create: { args: { input: NewWorkspace }; result: Workspace };
@@ -130,6 +133,8 @@ export interface CommandSignatures {
   documents_open_external: { args: { id: string }; result: null };
   documents_reveal: { args: { id: string }; result: null };
   documents_export: { args: { id: string }; result: boolean };
+  /** Opens a file dialog of the core; `null` when cancelled, `false` when the file is another one. */
+  documents_relink_file: { args: { id: string }; result: boolean | null };
   /** Bytes of the managed copy (`length` ≤ 16 MiB), returned as binary. */
   documents_read_range: {
     args: { id: string; offset: number; length: number };

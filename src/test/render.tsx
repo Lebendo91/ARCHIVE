@@ -100,11 +100,6 @@ export function mockNativeRuntime(
     },
     storage_overview: () => MOCK_STORAGE,
     storage_open_folder: () => null,
-    database_check_integrity: () => ({
-      ok: true,
-      problems: [],
-      checkedAt: Date.UTC(2026, 10, 21, 13, 5),
-    }),
     // Workspaces, Library, overview and timeline: the in-memory core.
     ...(core.handlers as Record<string, Handler>),
     ...overrides,

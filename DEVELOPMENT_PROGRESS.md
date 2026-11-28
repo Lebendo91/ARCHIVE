@@ -905,21 +905,48 @@ Les résultats complets sont dans [docs/ENVIRONMENT_AUDIT.md](docs/ENVIRONMENT_A
 
 ## ▶ Action suivante exacte
 
-**Phase 10** (spec §16 et §21), branche `phase/10-finalisation`. Tâches 10.1 à 10.3 terminées (détail
-ci-dessous). Prochaine tâche : **10.4** (validation des données et reprise après erreur : contrôle d'intégrité
-étendu aux fichiers gérés et à l'index, réparation guidée et sûre de ce qui peut l'être, messages clairs ; voir
-la spec §18 et ARCHITECTURE §7).
+**Phase 10** (spec §16 et §21), branche `phase/10-finalisation`. Tâches 10.1 à 10.4 terminées (détail
+ci-dessous). Prochaine tâche : **10.5** (revue de sécurité, spec §18 : lecture des sauvegardes bornée aux tailles
+déclarées et espace disque vérifié avant une restauration — une archive piégée pourrait sinon remplir le disque,
+repéré en 10.4 ; validation de chaque texte libre reçu par les commandes ; `freezePrototype` à essayer ; audit
+des dépendances `cargo audit` et `npm audit` ; CSP et capacités relues ; journal sans contenu ni secret).
 
 | # | Tâche | État |
 |---|---|---|
 | 10.1 | Décisions : format de sauvegarde (base SQLite cohérente, fichiers gérés, manifeste avec empreintes), restauration jamais sans confirmation, aucun secret dans les sauvegardes | ✅ |
 | 10.2 | Sauvegarde et restauration : commandes natives validées, sauvegarde manuelle, vérification d'intégrité, historique, restauration après confirmation | ✅ |
 | 10.3 | Export : export complet lisible (Markdown des notes, fichiers d'origine, métadonnées JSON) | ✅ |
-| 10.4 | Validation des données et reprise après erreur : contrôle d'intégrité étendu, réparation guidée de l'index, messages clairs | ▶ |
-| 10.5 | Revue de sécurité (capabilities, CSP, entrées des commandes, chemins, journal, secrets) et corrections | |
+| 10.4 | Validation des données et reprise après erreur : contrôle d'intégrité étendu, réparation guidée de l'index, messages clairs | ✅ |
+| 10.5 | Revue de sécurité (capabilities, CSP, entrées des commandes, chemins, journal, secrets) et corrections | ▶ |
 | 10.6 | Performances et mémoire : mesures sur corpus généré, optimisations mesurées | |
 | 10.7 | Packaging Windows : installateurs MSI et NSIS, métadonnées, icônes, identifiant d'application (validation du porteur) | |
 | 10.8 | Audit visuel final, documentation utilisateur, validation (spec §21), CI, fusion | |
+
+### 10.4 — Intégrité des données et reprise après erreur (terminée le 2026-11-28)
+
+- Cœur : module `integrity/` (remplace `db/integrity.rs`) : base (structure, FTS5, références par table), copie
+  de chaque document (existence, taille), fichiers qu'aucun document ne désigne (plus de dix minutes), index de
+  recherche (éléments absents, entrées périmées). Problèmes typés, expliqués par l'interface. Réparations sur
+  demande, sans rien supprimer : reconstruction de l'index, mise de côté dans `backups/unreferenced-files-…`,
+  « Retrouver le fichier… » accepté seulement si l'empreinte SHA-256 est celle de l'import (copie à part, puis
+  remplacement). Quatre commandes. ARCHITECTURE §7.2.
+- Interface : carte « Intégrité des données » (messages compréhensibles, actions par problème, détail technique
+  repliable, contrôle relancé après chaque réparation). Reprise après une erreur d'affichage : frontières d'erreur
+  React déjà en place (Phase 1-2), mode sans échec pour la base (Phase 2).
+- **Défaut trouvé par la validation native** : après des écritures, le contrôle FTS5 de SQLite exécuté sur une
+  connexion de lecture ouverte depuis longtemps signalait « fts5: checksum mismatch » alors que l'index était sain
+  (fausse alerte : une connexion neuve et celle d'écriture le voyaient cohérent ; la recherche n'était pas
+  touchée, vérifié). Le contrôle s'exécute désormais sur une connexion neuve ; un test Rust reproduit le cas et
+  échoue sans le correctif.
+- Méthode : à la demande du porteur du projet, les suites de validation longues sont confiées à un sous-agent
+  (modèle Haiku) qui rapporte les résultats ; la conception, le code et le débogage restent faits ici.
+
+| Preuve | Résultat |
+|---|---|
+| Rust | 10 tests d'intégrité (base saine, références rompues, copies perdue et altérée remises seulement depuis le même fichier, fichiers mis de côté jamais supprimés et pas ceux de moins de dix minutes, index reconstruit, base endommagée, fausse alerte FTS5) ; total **366 réussis**, 3 ignorés ; `clippy -D warnings` et `fmt` propres |
+| Unitaires | 3 nouveaux (`Phase10.test.tsx` : base saine, réparations successives, base endommagée) et Phase 2 mis à jour ; total **205 réussis** |
+| De bout en bout | 1 nouveau avec 2 audits axe ; total **87 réussis** ; scénario visuel « intégrité » aux 3 tailles, relu |
+| Validation native | **39/39** (`scripts/validate-native-phase10.py`, sauvegarde, export, restauration et intégrité) : copie perdue retrouvée par le vrai dialogue GTK (un autre fichier refusé), fichier orphelin mis de côté dans les sauvegardes, index reconstruit, journal sans erreur |
 
 ### 10.3 — Export lisible (terminée le 2026-11-24)
 

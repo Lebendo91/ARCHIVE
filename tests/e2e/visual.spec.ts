@@ -799,6 +799,43 @@ test.describe('@visual screenshots', () => {
       await page.screenshot({ path: `visual-audit/${size}/phase10-export.png` });
     });
 
+    test(`integrity at ${size}`, async ({ page }) => {
+      await page.setViewportSize(viewport);
+      const lost = seedDocument('fiche-ne555.pdf', { title: 'Fiche du NE555' });
+      const altered = seedDocument('schema-montage.png', { title: 'Schéma du montage' });
+      await seedCore(page, {
+        documents: [lost, altered],
+        integrityProblems: [
+          {
+            kind: 'missing_file',
+            documentId: lost.document.id,
+            title: 'Fiche du NE555',
+            inTrash: false,
+          },
+          {
+            kind: 'altered_file',
+            documentId: altered.document.id,
+            title: 'Schéma du montage',
+            inTrash: true,
+          },
+          { kind: 'unreferenced_files', count: 3, bytes: 2_516_582 },
+          { kind: 'search_index', missing: 4, stale: 1 },
+          {
+            kind: 'database_damaged',
+            detail: '*** in database main ***\nTree 12 page 345 cell 2: invalid page number 9999',
+          },
+        ],
+      });
+      await page.goto('/#/settings/storage');
+      await page.getByRole('button', { name: 'Vérifier l’intégrité' }).click();
+      await expect(page.getByText('Détail technique')).toBeVisible();
+      await page.getByText('Détail technique').click();
+      await page.getByText(/^Vérification effectuée le/).scrollIntoViewIfNeeded();
+      await waitForFonts(page);
+      await page.mouse.move(0, viewport.height - 1);
+      await page.screenshot({ path: `visual-audit/${size}/phase10-integrity.png` });
+    });
+
     test(`first run at ${size}`, async ({ page }) => {
       await page.setViewportSize(viewport);
       await page.goto('/');

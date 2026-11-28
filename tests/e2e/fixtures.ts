@@ -107,7 +107,6 @@ function nativeRuntimeDouble(
       };
     },
     storage_open_folder: () => null,
-    database_check_integrity: () => ({ ok: true, problems: [], checkedAt: Date.now() }),
     log_frontend_event: (args) => {
       diagnostics.push(args);
       return null;

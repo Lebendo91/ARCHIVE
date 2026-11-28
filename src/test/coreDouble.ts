@@ -2,6 +2,8 @@ import type { AiProviderView } from '../types/bindings/AiProviderView';
 import type { BackupCheck } from '../types/bindings/BackupCheck';
 import type { BackupRecord } from '../types/bindings/BackupRecord';
 import type { ExportScope } from '../types/bindings/ExportScope';
+import type { IntegrityProblem } from '../types/bindings/IntegrityProblem';
+import type { IntegrityReport } from '../types/bindings/IntegrityReport';
 import type { ExportSummary } from '../types/bindings/ExportSummary';
 import type { ConceptMention } from '../types/bindings/ConceptMention';
 import type { AnswerDetails } from '../types/bindings/AnswerDetails';
@@ -175,6 +177,10 @@ export interface CoreDoubleState {
   }[];
   /** Documents whose managed copy is missing (by id). */
   missingFiles: string[];
+  /** What the integrity check finds until it is repaired. */
+  integrityProblems: IntegrityProblem[];
+  /** What the next file dialogs of « Find the file » return: the same file, another one, or cancelled. */
+  relinkPicks: ('same' | 'other' | null)[];
 }
 
 /** An answer a provider writes in the double: its pieces, and how it ends. */
@@ -286,6 +292,8 @@ export function createCoreDouble(
     exportFolders: initial?.exportFolders ?? [],
     dataExports: initial?.dataExports ?? [],
     missingFiles: initial?.missingFiles ?? [],
+    integrityProblems: initial?.integrityProblems ?? [],
+    relinkPicks: initial?.relinkPicks ?? [],
   };
 
   const fail = (code: string, message: string): never => {
@@ -2778,6 +2786,58 @@ export function createCoreDouble(
       return changed(null);
     },
     backup_reveal: () => null,
+    // --- Integrity (src-tauri/src/integrity): problems as seeded, removed by their repair -------------------
+    database_check_integrity: () => {
+      const report: IntegrityReport = {
+        ok: state.integrityProblems.length === 0,
+        checkedAt: Date.now(),
+        documents: state.documents.length,
+        problems: structuredClone(state.integrityProblems),
+      };
+      return report;
+    },
+    integrity_rebuild_search_index: () => {
+      state.integrityProblems = state.integrityProblems.filter(
+        (problem) => problem.kind !== 'search_index',
+      );
+      changed(null);
+      return (
+        state.documents.length + state.notes.length + state.workspaces.length + state.tags.length
+      );
+    },
+    integrity_set_aside_files: () => {
+      const leftovers = state.integrityProblems.find(
+        (problem) => problem.kind === 'unreferenced_files',
+      );
+      state.integrityProblems = state.integrityProblems.filter(
+        (problem) => problem.kind !== 'unreferenced_files',
+      );
+      changed(null);
+      return leftovers?.kind === 'unreferenced_files'
+        ? {
+            count: leftovers.count,
+            folder: `C:\\Users\\Alice\\AppData\\Local\\io.github.lebendo91.archive\\backups\\unreferenced-files-${String(Date.now())}`,
+          }
+        : { count: 0, folder: null };
+    },
+    documents_relink_file: (args) => {
+      const id = String(args?.id);
+      const pick = state.relinkPicks.shift() ?? null;
+      if (pick === null) {
+        return null; // dialog cancelled
+      }
+      if (pick === 'other') {
+        return false; // another file: nothing changes
+      }
+      state.integrityProblems = state.integrityProblems.filter(
+        (problem) =>
+          !(
+            (problem.kind === 'missing_file' || problem.kind === 'altered_file') &&
+            problem.documentId === id
+          ),
+      );
+      return changed(true);
+    },
     // --- Export (src-tauri/src/export): the double records what would be written -------------------------
     export_notes_source: (args) => {
       const scope = args?.scope as ExportScope;

@@ -1,7 +1,6 @@
 //! SQLite database: one write connection and a few read-only connections in WAL mode, so that reads never
 //! wait for a long write (ARCHITECTURE.md §5, §6).
 
-pub mod integrity;
 pub mod migrations;
 
 use std::path::{Path, PathBuf};
@@ -111,6 +110,22 @@ impl Database {
             Some(reader) => operation(&lock(reader)),
             None => operation(&lock(&self.writer)),
         }
+    }
+
+    /// Runs `operation` on a new read-only connection, closed afterwards. For the integrity check: SQLite's
+    /// check of a full-text table relies on state a long-lived connection cached before other connections
+    /// wrote, and can then report a mismatch that does not exist (queries are not affected). A new connection
+    /// sees exactly what is committed.
+    pub fn read_fresh<T>(
+        &self,
+        operation: impl FnOnce(&Connection) -> AppResult<T>,
+    ) -> AppResult<T> {
+        let connection = Connection::open_with_flags(
+            &self.path,
+            OpenFlags::SQLITE_OPEN_READ_ONLY | OpenFlags::SQLITE_OPEN_NO_MUTEX,
+        )?;
+        configure(&connection, true)?;
+        operation(&connection)
     }
 
     /// Runs `operation` inside an immediate write transaction, committed if it succeeds and rolled back

@@ -162,3 +162,41 @@ test.describe('Export', () => {
     await expectNoViolations(page, 'export done');
   });
 });
+
+test.describe('Integrity', () => {
+  test('explains the problems found and repairs them, and passes the accessibility audit', async ({
+    page,
+  }) => {
+    const lost = seedDocument('perdu.pdf', { title: 'Cours perdu' });
+    await seedCore(page, {
+      documents: [lost],
+      integrityProblems: [
+        {
+          kind: 'missing_file',
+          documentId: lost.document.id,
+          title: 'Cours perdu',
+          inTrash: false,
+        },
+        { kind: 'unreferenced_files', count: 3, bytes: 4096 },
+        { kind: 'search_index', missing: 1, stale: 2 },
+      ],
+      relinkPicks: ['same'],
+    });
+    await page.goto('/#/settings/storage');
+    await page.getByRole('button', { name: 'Vérifier l’intégrité' }).click();
+    await expect(page.getByText(/^Problèmes détectés.*3$/)).toBeVisible();
+    await expect(
+      page.getByText('La copie du document « Cours perdu » est introuvable.'),
+    ).toBeVisible();
+    await expectNoViolations(page, 'integrity problems');
+
+    await page.getByRole('button', { name: 'Reconstruire l’index' }).click();
+    await expect(page.getByText(/^Problèmes détectés.*2$/)).toBeVisible();
+    await page.getByRole('button', { name: 'Mettre de côté' }).click();
+    await expect(page.getByText(/^Problèmes détectés.*1$/)).toBeVisible();
+    await page.getByRole('button', { name: 'Retrouver le fichier…' }).click();
+    await expect(page.getByText('Aucun problème détecté.')).toBeVisible();
+    expect((await coreState(page)).integrityProblems).toEqual([]);
+    await expectNoViolations(page, 'integrity sound');
+  });
+});

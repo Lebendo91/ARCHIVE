@@ -1,14 +1,15 @@
-import { CircleAlert, CircleCheck, FolderOpen, ShieldCheck } from 'lucide-react';
+import { CircleAlert, FolderOpen } from 'lucide-react';
 import type { ReactNode } from 'react';
 import { Button, Card, Skeleton } from '@/components/ui';
-import { formatDateTime, formatFileSize, useI18n, type MessageKey } from '@/i18n';
+import { formatFileSize, useI18n, type MessageKey } from '@/i18n';
 import { MemoryOverviewCard } from '@/modules/memory/MemoryOverviewCard';
 import { errorMessageKey } from '@/services/errors';
-import { useIntegrityCheck, useOpenStorageFolder, useStorageOverview } from '@/services/queries';
+import { useOpenStorageFolder, useStorageOverview } from '@/services/queries';
 import type { StorageFolder, StorageOverview } from '@/services/storage';
 import { toast } from '@/stores/toasts';
 import { BackupsCard } from './BackupsCard';
 import { ExportCard } from './ExportCard';
+import { IntegrityCard } from './IntegrityCard';
 import { SettingsSection } from './SettingsPanels';
 
 function SectionTitle({ children }: { children: ReactNode }) {
@@ -105,62 +106,6 @@ function Usage({ overview }: { overview: StorageOverview }) {
   );
 }
 
-function Integrity() {
-  const { t, locale } = useI18n();
-  const check = useIntegrityCheck();
-  const report = check.data;
-  return (
-    <Card className="flex flex-col gap-4">
-      <div className="flex items-start justify-between gap-6">
-        <div className="flex flex-col gap-1">
-          <SectionTitle>{t('settings.storage.integrityTitle')}</SectionTitle>
-          <p className="text-sm text-fg-secondary">{t('settings.storage.integrityDescription')}</p>
-        </div>
-        <Button
-          icon={ShieldCheck}
-          loading={check.isPending}
-          onClick={() => {
-            check.mutate(undefined, {
-              onError: (error) => {
-                toast.error(t(errorMessageKey(error)));
-              },
-            });
-          }}
-        >
-          {t('settings.storage.integrityRun')}
-        </Button>
-      </div>
-      {report ? (
-        <div role="status" className="flex flex-col gap-2">
-          {report.ok ? (
-            <p className="flex items-center gap-2 text-sm text-success">
-              <CircleCheck size={16} />
-              {t('settings.storage.integrityOk')}
-            </p>
-          ) : (
-            <>
-              <p className="flex items-center gap-2 text-sm text-warning">
-                <CircleAlert size={16} />
-                {t('settings.storage.integrityProblems', { count: report.problems.length })}
-              </p>
-              <ul className="flex flex-col gap-1 pl-6 font-mono text-xs text-fg-secondary">
-                {report.problems.map((problem) => (
-                  <li key={problem}>{problem}</li>
-                ))}
-              </ul>
-            </>
-          )}
-          <p className="text-xs text-fg-secondary">
-            {t('settings.storage.integrityCheckedAt', {
-              date: formatDateTime(new Date(report.checkedAt), locale),
-            })}
-          </p>
-        </div>
-      ) : null}
-    </Card>
-  );
-}
-
 /**
  * Storage section (specification §15.3): real locations and sizes, folder access, integrity check, and the
  * processing of the memory engine.
@@ -193,7 +138,7 @@ export function StorageSettings() {
         <>
           <Locations overview={overview.data} />
           <Usage overview={overview.data} />
-          <Integrity />
+          <IntegrityCard />
           <MemoryOverviewCard />
         </>
       )}

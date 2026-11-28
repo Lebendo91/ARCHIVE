@@ -88,18 +88,19 @@ describe('settings', () => {
     expect(await screen.findByText('Aucun problème détecté.')).toBeInTheDocument();
   });
 
-  it('reports integrity problems found by the native core', async () => {
-    mockNativeRuntime({
-      database_check_integrity: () => ({
-        ok: false,
-        problems: ['foreign key violation in folders (row 3) referencing workspaces'],
-        checkedAt: Date.UTC(2026, 10, 21, 13, 5),
-      }),
-    });
+  it('reports integrity problems found by the native core, in words the user understands', async () => {
+    mockNativeRuntime(
+      {},
+      { core: { integrityProblems: [{ kind: 'broken_references', table: 'folders', count: 1 }] } },
+    );
     const { user } = renderApp('/settings/storage');
     await user.click(await screen.findByRole('button', { name: 'Vérifier l’intégrité' }));
     expect(await screen.findByText('Problèmes détectés : 1')).toBeInTheDocument();
-    expect(screen.getByText(/foreign key violation in folders/)).toBeInTheDocument();
+    expect(
+      screen.getByText(
+        'Un élément fait référence à un élément qui n’existe plus (folders). Une sauvegarde récente peut le rétablir.',
+      ),
+    ).toBeInTheDocument();
   });
 
   it('explains a failed folder opening instead of failing silently', async () => {
