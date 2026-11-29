@@ -6,7 +6,7 @@ Format inspiré de [Keep a Changelog](https://keepachangelog.com/fr/1.1.0/). Le 
 
 ## [Non publié]
 
-### Ajouté — Phase 10 : Sauvegarde, sécurité, optimisation et packaging (en cours)
+### Ajouté — Phase 10 : Sauvegarde, sécurité, optimisation et packaging (2026-11-29)
 
 - Sauvegardes (Paramètres › Stockage) : un fichier ZIP ouvert, rangé où l'utilisateur le choisit, avec la base de
   données (copie cohérente) et une copie de chaque document, un manifeste et l'empreinte SHA-256 de chaque
@@ -66,6 +66,8 @@ Format inspiré de [Keep a Changelog](https://keepachangelog.com/fr/1.1.0/). Le 
 - Le contrôle d'intégrité pouvait signaler à tort un index de recherche endommagé (« fts5: checksum mismatch »)
   après des modifications : il s'exécute désormais sur une connexion neuve. Les données et la recherche n'étaient
   pas touchées.
+- Les marges vides de la zone des notifications prenaient les clics destinés à la page en dessous : seules les
+  notifications elles-mêmes les reçoivent désormais.
 
 ### Ajouté — Phase 9 : Assistant IA (2026-11-23)
 

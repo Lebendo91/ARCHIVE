@@ -45,6 +45,8 @@ L'avancement détaillé se trouve dans [DEVELOPMENT_PROGRESS.md](DEVELOPMENT_PRO
 
 ![Le graphe de connaissances, avec les détails d'une note](docs/screenshots/phase-8/graph-selection.png)
 
+![Les sauvegardes, vérifiées et restaurables, dans Paramètres › Stockage](docs/screenshots/phase-10/sauvegardes.png)
+
 D'autres captures sont dans [docs/screenshots](docs/screenshots), rangées par phase.
 
 ## Fonctionnalités
