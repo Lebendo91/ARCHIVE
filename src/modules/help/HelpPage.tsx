@@ -12,6 +12,7 @@ const GUIDE_TOPICS = [
   'memory',
   'graph',
   'assistant',
+  'simulation',
   'backups',
   'privacy',
 ] as const;

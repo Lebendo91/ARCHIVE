@@ -6,6 +6,33 @@ Format inspiré de [Keep a Changelog](https://keepachangelog.com/fr/1.1.0/). Le 
 
 ## [Non publié]
 
+### Ajouté — Phase 11 : Simulation électronique, prototype (2026-11-29)
+
+- Page « Simulation » (barre latérale) : cinq circuits modèles (charge d'un condensateur, filtre passe-bas RC,
+  circuit RLC série, redressement simple alternance, amplificateur inverseur), avec leur schéma et leurs valeurs.
+- Valeurs en notation ingénieur, comme en cours : `4,7k`, `2k2`, `100n`, `10µ`, unités facultatives ; `M` signifie
+  méga et `m` milli (SPICE lirait milli dans les deux cas). Une valeur illisible ou hors bornes est expliquée.
+- Simulation par ngspice 47, sur l'ordinateur et sans connexion :
+  - oscilloscope des tensions et des courants ;
+  - diagramme de Bode (gain et phase) ;
+  - réticule de lecture au survol ;
+  - valeurs remarquables : extrêmes, valeur finale, gain maximal, fréquences à −3 dB ;
+  - repères théoriques à comparer (τ, fc, f0, Q, crête, gain) ;
+  - netlist générée visible.
+- Échecs expliqués : circuit sans solution unique, pas de temps, convergence, délai de 30 s, moteur absent. Le nœud
+  ou le composant en cause est désigné, et les messages du simulateur sont lisibles à la demande.
+- Sécurité : un circuit est une structure validée par le cœur, qui écrit lui-même la netlist ; aucune netlist reçue
+  n'est jamais exécutée. ngspice tourne comme processus séparé (sans fichier d'initialisation, dans un dossier vide,
+  environnement vidé, délai maximal).
+- ngspice 47 compilé par le projet, sans composant GPL : script reproductible (archive vérifiée par SHA-256), CI
+  Linux et Windows. L'exécutable Windows est autonome : seulement des DLL de Windows, contrôlées.
+- Les installateurs livrent `ngspice.exe` et ses licences. L'archive source exacte et les notices sont publiées avec
+  eux, et « À propos » les cite.
+- Tests de fidélité contre les solutions analytiques, que la CI exécute sur ngspice 47, sous Linux et sous Windows
+  avec l'exécutable livré : diviseur, charge RC, montée RL, Bode RC, résonance RLC, diode (Shockley), amplificateur
+  inverseur, redressement.
+- Aide : rubrique « Simulation électronique ».
+
 ### Ajouté — Phase 10 : Sauvegarde, sécurité, optimisation et packaging (2026-11-29)
 
 - Sauvegardes (Paramètres › Stockage) : un fichier ZIP ouvert, rangé où l'utilisateur le choisit, avec la base de

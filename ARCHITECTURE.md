@@ -922,6 +922,10 @@ Phase 1  Fondation : shell, design system, i18n, routage, CI
 | Aucune netlist reçue n'est exécutée : circuits structurés, netlist générée par le cœur | `shell`, `.include` et `.spiceinit` sont exploitables (vérifié) ; un pack de cours partagé ne doit rien pouvoir exécuter |
 | Notation ingénieur sans le piège de SPICE (`M` = méga) | Les étudiants écrivent 1 MΩ ; SPICE lirait 1 mΩ |
 | Prototype avant l'éditeur de schéma | Valider l'intégration Windows et la fidélité avec les enseignants avant le chantier le plus coûteux |
+| Exécutable Windows autonome (`-all-static` sur le seul lien de ngspice) | Aucune DLL de MinGW à livrer ni à tenir à jour ; libtool garde `-static` pour lui et le pilote C ignore `-static-libstdc++` (§17.1) |
+| cppduals (MPL 2.0, HICUM L2) gardé, sources publiées avec les installateurs | Retirer un modèle demanderait de modifier ngspice ; la MPL n'exige que la disponibilité des sources (§17.1) |
+| Courant des sources en convention générateur | C'est celle des cours ; celle de SPICE montrerait une charge à l'envers (§17.2) |
+| Courbes en SVG, un axe par graphique, palette des jetons validée | Aucune dépendance ajoutée ; règles de la visualisation de données, avec un nom sur chaque courbe (§17.4) |
 
 ### Décisions prises en Phase 10
 
@@ -1103,11 +1107,25 @@ vérifier l'intégration du moteur sous Windows et la fidélité des résultats,
   `src/Makefile.am`). Les modèles XSPICE, dont `table` en GPL, sont des bibliothèques `.cm` séparées : elles ne sont
   jamais livrées, et ngspice ne les charge pas, puisque ses dossiers d'initialisation pointent vers le dossier vide
   de chaque simulation.
-- Le binaire livré ne contient ainsi que du code BSD et du domaine public, plus `numparam` (LGPL), qui fait partie
-  du cœur.
-- **LGPL de `numparam`** : ngspice reste un exécutable séparé, remplaçable par l'utilisateur, avec lequel ARCHIVE
-  communique par fichiers. La conformité passe par la notice de licence et la fourniture des sources exactes de
-  ngspice 47 et du script de compilation. **À faire valider par un juriste avant la vente.**
+- Le `COPYING` de l'archive omet une exception, trouvée en lisant les sources : `src/include/cppduals`, bibliothèque
+  d'en-têtes sous **MPL 2.0**, utilisée par le modèle de transistor HICUM L2 (écrit en C++, sous BSD) et donc
+  compilée dans l'exécutable. Pour une forme exécutable, la MPL 2.0 demande que le code source de ces fichiers reste
+  disponible et que le destinataire sache comment l'obtenir : l'archive source exacte est publiée avec les
+  installateurs.
+- Sous Windows, l'exécutable est autonome. La bibliothèque d'exécution de GCC et libstdc++ (GPLv3 avec l'exception
+  « GCC Runtime Library », qui permet de les inclure dans un programme compilé par GCC, sous n'importe quelle
+  licence) et winpthreads de mingw-w64 (MIT et BSD, notice reproduite) y sont liés statiquement. `-static` dans
+  `LDFLAGS` ne suffit pas : libtool le garde pour lui, et l'exécutable est lié par le pilote C, pour qui
+  `-static-libstdc++` ne fait rien (le C++ de HICUM arrive par `-lstdc++`). `-all-static`, passé au seul lien de
+  l'exécutable (`make ngspice_LDFLAGS=-all-static`), fait passer `-static` à GCC. Le script de contrôle n'accepte
+  que des DLL de Windows (`kernel32`, `user32`, `advapi32`, `shell32`, `shlwapi`, `msvcrt`…).
+- Le binaire livré contient ainsi du code BSD et du domaine public, `numparam` (LGPL, partie du cœur), cppduals
+  (MPL 2.0) et, sous Windows, les bibliothèques d'exécution ci-dessus. Le fichier de licence livré
+  (`licenses/ngspice-COPYING.txt`) réunit le `COPYING` de ngspice, la liste de ces composants et la notice de
+  winpthreads ; « À propos » cite ngspice, ses licences et l'emplacement de ses sources.
+- **LGPL de `numparam` et MPL de cppduals** : ngspice reste un exécutable séparé, remplaçable par l'utilisateur,
+  avec lequel ARCHIVE communique par fichiers. La conformité passe par la notice de licence et la fourniture des
+  sources exactes de ngspice 47 et du script de compilation. **À faire valider par un juriste avant la vente.**
 - Les sources sont compilées dans la CI, jamais dans le conteneur de développement : un `configure` téléchargé est
   du code non vérifié. Ubuntu 24.04 fournit ngspice 42 pour le développement local ; la CI vérifie la version
   livrée.
@@ -1133,6 +1151,13 @@ vérifier l'intégration du moteur sous Windows et la fidélité des résultats,
 - Résultats : le fichier raw binaire (en-tête texte, puis valeurs `f64` en petit-boutiste ; complexes pour
   `.ac`), lu avec des bornes de taille. Les erreurs de ngspice (matrice singulière, pas de temps trop petit,
   non-convergence) sont traduites en messages compréhensibles.
+- Le succès se juge au code de sortie de ngspice, jamais à la seule présence du fichier raw : deux sources de
+  tension en conflit sortent en erreur tout en écrivant un fichier de zéros (constaté).
+- ngspice 47 laisse une valeur non initialisée dans la partie imaginaire de la fréquence d'une analyse AC (constaté
+  dans la CI, jusqu'à lire une fréquence de 9·10¹⁸³ Hz) : l'axe est lu sur les seules parties réelles.
+- Le courant d'une source de tension est rendu en **convention générateur**, celle des cours : positif quand la
+  source le débite. SPICE le compte dans l'autre sens (entrant par la borne +) ; le cœur inverse son signe, et
+  tourne sa phase d'un demi-tour en AC.
 - Distribution Windows : l'exécutable compilé est livré à côté d'`archive.exe` (`bundle.externalBin`, suffixe de
   triplet cible) et lancé depuis Rust, sans plugin shell ni capacité exposée à la WebView.
 
@@ -1149,3 +1174,36 @@ vérifier l'intégration du moteur sous Windows et la fidélité des résultats,
   ngspice 42 : la charge RC (R = 1 kΩ, C = 1 µF) donne 3,16060 V à t = τ, exactement 5·(1 − e⁻¹).
 - Hors prototype, pour les phases suivantes : éditeur de schéma, enregistrement et partage des circuits par packs,
   transistors, assistance de l'IA.
+
+### 17.4 Interface : la page Simulation
+
+- Une page « Simulation » dans la barre latérale :
+  - choix du circuit modèle, puis son schéma aux symboles CEI, avec les valeurs courantes ;
+  - champs en notation ingénieur, avec une erreur expliquée (valeur illisible, hors bornes, fin de plage avant son
+    début) ;
+  - repères théoriques calculés (τ, fc, f0, Q, crête, gain) à comparer aux courbes.
+- Les courbes sont dessinées en SVG, sans bibliothèque ajoutée, selon la méthode de visualisation de données :
+  - un seul axe par graphique : tensions et courants séparés, Bode en deux graphiques (gain, phase) ;
+  - jusqu'à quatre courbes, avec des teintes dans un ordre fixe (bleu, ambre, violet, cyan). Une teinte est attachée
+    à sa courbe et non à son rang : masquer une courbe ne repeint pas les autres ;
+  - la palette a été vérifiée par le script de validation sur la surface Graphite : séparation pour les daltonismes
+    ΔE ≥ 10,9, vision normale ≥ 17, contraste ≥ 3:1. Les jetons sont un peu plus clairs que la bande recommandée et
+    le cyan un peu moins saturé, d'où un nom sur chaque courbe (légende et étiquette directe) ;
+  - un réticule affiche les valeurs au survol. Il est masqué aux lecteurs d'écran, qui disposent du résumé de chaque
+    graphique et du tableau des valeurs remarquables. Les textes gardent les couleurs du texte, jamais celle d'une
+    courbe ;
+  - une longue trace est réduite à la largeur du graphique (premier, minimum, maximum et dernier point de chaque
+    colonne de pixels), sans perdre un pic.
+- Valeurs remarquables :
+  - minimum, maximum et valeur finale ;
+  - en AC : gain maximal et sa fréquence, fréquences à −3 dB interpolées sur l'axe logarithmique.
+- Quand une simulation échoue :
+  - la cause est expliquée (matrice singulière, pas de temps, convergence, délai, moteur absent) ;
+  - le nœud ou le composant en cause est désigné ;
+  - les messages du simulateur sont visibles à la demande.
+- La netlist générée reste visible en lecture seule. Un avertissement s'affiche quand les valeurs ont changé
+  depuis la dernière simulation.
+- Hors de l'application de bureau ou sans ngspice, la page le dit et ne propose pas de lancer.
+- Les tests de l'interface utilisent une doublure du cœur qui répond par des courbes analytiques. La fidélité du
+  vrai moteur relève des tests du cœur : sur ngspice 42 en local, et sur ngspice 47 dans la CI, sous Linux et sous
+  Windows avec l'exécutable livré.

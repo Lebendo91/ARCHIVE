@@ -1909,6 +1909,8 @@ export const en: Dictionary = {
     unavailable: 'Version information is only available in the desktop application.',
     creditsTitle: 'Credits',
     creditsIntro: 'ARCHIVE is built on open-source software and typefaces.',
+    ngspiceNotice:
+      'The ngspice simulator ships as a separate program (ngspice.exe), with its licences in the licenses folder of the installation. Its exact source code, ngspice-47.tar.gz, is published with ARCHIVE’s installers and at sourceforge.net/projects/ngspice.',
     documentationTitle: 'Documentation',
     documentationLink: 'Help and keyboard shortcuts',
   },
@@ -1970,6 +1972,14 @@ export const en: Dictionary = {
             'The assistant answers from what you choose to share: documents, notes, a workspace, or nothing. Before anything is sent, ARCHIVE shows exactly the passages that will leave.',
             'It needs an API key from Anthropic, OpenAI or Google (Settings › Artificial intelligence). The key is kept in the Windows Credential Manager, never in the database, the backups or the logs.',
             'What comes from your documents carries a verified citation that opens the original passage; what comes from the model’s general knowledge is marked as such.',
+          ],
+        },
+        simulation: {
+          title: 'Electronic simulation',
+          paragraphs: [
+            'The Simulation page offers template circuits: charging a capacitor, a low-pass filter, an RLC circuit, a rectifier, an inverting amplifier. Set their values in engineering notation, as in class: 4.7k, 2k2, 100n, 10µ; M means mega and m milli.',
+            'The ngspice simulator computes the curves on this computer, offline. The oscilloscope shows voltages and currents over time, the Bode diagram the gain and the phase; key values and theoretical landmarks are compared at a glance.',
+            'ARCHIVE writes the simulated circuit itself and never runs a circuit file it receives. When a simulation fails, it explains why and shows the simulator’s messages.',
           ],
         },
         backups: {

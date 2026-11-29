@@ -1961,6 +1961,8 @@ export const fr = {
       'Les informations de version ne sont disponibles que dans l’application de bureau.',
     creditsTitle: 'Crédits',
     creditsIntro: 'ARCHIVE s’appuie sur des logiciels et des polices libres.',
+    ngspiceNotice:
+      'Le simulateur ngspice est livré comme programme séparé (ngspice.exe), avec ses licences dans le dossier licenses de l’installation. Son code source exact, ngspice-47.tar.gz, est publié avec les installateurs d’ARCHIVE et sur sourceforge.net/projects/ngspice.',
     documentationTitle: 'Documentation',
     documentationLink: 'Aide et raccourcis clavier',
   },
@@ -2023,6 +2025,14 @@ export const fr = {
             'L’assistant répond à partir de ce que vous choisissez de partager\u00a0: des documents, des notes, un espace, ou rien. Avant l’envoi, ARCHIVE montre exactement les passages qui partiront.',
             'Il faut une clé API d’Anthropic, d’OpenAI ou de Google (Paramètres › Intelligence artificielle). La clé est rangée dans le Gestionnaire d’identifiants de Windows, jamais dans la base, les sauvegardes ou les journaux.',
             'Ce qui vient de vos documents porte une citation vérifiée qui ouvre le passage d’origine\u00a0; ce qui vient des connaissances générales du modèle est signalé comme tel.',
+          ],
+        },
+        simulation: {
+          title: 'Simulation électronique',
+          paragraphs: [
+            'La page Simulation propose des circuits modèles\u00a0: charge d’un condensateur, filtre passe-bas, circuit RLC, redressement, amplificateur inverseur. Réglez leurs valeurs en notation ingénieur, comme en cours\u00a0: 4,7k, 2k2, 100n, 10µ\u00a0; M signifie méga et m milli.',
+            'Le simulateur ngspice calcule les courbes sur cet ordinateur, sans connexion. L’oscilloscope montre les tensions et les courants dans le temps, le diagramme de Bode le gain et la phase\u00a0; les valeurs remarquables et les repères théoriques se comparent d’un coup d’œil.',
+            'ARCHIVE écrit lui-même le circuit simulé et n’exécute jamais un fichier de circuit reçu. Quand une simulation échoue, il en explique la cause et montre les messages du simulateur.',
           ],
         },
         backups: {

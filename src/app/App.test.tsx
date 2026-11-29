@@ -138,7 +138,7 @@ describe('application shell', () => {
     const { user } = renderApp('/help');
     const guide = screen.getByRole('region', { name: 'Guide d’utilisation' });
     const topics = within(guide).getAllByRole('group');
-    expect(topics).toHaveLength(9);
+    expect(topics).toHaveLength(10);
     expect(topics[0]).not.toHaveAttribute('open');
     await user.click(within(guide).getByText('Sauvegarde, restauration et export'));
     const opened = within(guide).getByText('Sauvegarde, restauration et export').closest('details');

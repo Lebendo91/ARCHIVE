@@ -249,6 +249,23 @@ describe('Phase 11: electronic simulation', () => {
     expect(screen.queryByRole('table', { name: 'Valeurs remarquables' })).not.toBeInTheDocument();
   });
 
+  it('is explained in the user guide and credited, with its licences, in About', async () => {
+    const { user, unmount } = renderApp('/help');
+    const guide = screen.getByRole('region', { name: 'Guide d’utilisation' });
+    await user.click(within(guide).getByText('Simulation électronique'));
+    const topic = within(guide).getByText('Simulation électronique').closest('details');
+    expect(topic).toHaveAttribute('open');
+    expect(topic).toHaveTextContent('n’exécute jamais un fichier de circuit reçu');
+    unmount();
+
+    renderApp('/settings/about');
+    const credit = (await screen.findByText('ngspice')).closest('li');
+    expect(credit).toHaveTextContent('BSD-3-Clause, LGPL-2.0+, MPL-2.0');
+    expect(
+      screen.getByText(/^Le simulateur ngspice est livré comme programme séparé/),
+    ).toHaveTextContent('ngspice-47.tar.gz');
+  });
+
   it('says why it cannot run without the simulator or outside the desktop application', async () => {
     mockNativeRuntime({}, { core: { simulationEngine: false } });
     const { unmount } = renderApp('/simulation');
