@@ -90,9 +90,20 @@ function exponent(value: number): number {
   return Math.min(9, Math.max(-12, power));
 }
 
-/** A quantity in engineering notation: « 4,7 kΩ », « 159 Hz », « −3,01 dB ». */
+/**
+ * A quantity in engineering notation: « 4,7 kΩ », « 159 Hz »; decibels and degrees to the hundredth, without
+ * prefix: « −3,01 dB », « −45° » (an angle takes no space before its degree sign).
+ */
 export function formatQuantity(value: number, unit: Unit, locale: Locale, digits = 3): string {
-  const power = PLAIN.has(unit) ? 0 : exponent(value);
+  if (PLAIN.has(unit)) {
+    // A gain of -0.0002 dB reads « 0 dB », not « -0 dB ».
+    const rounded = Math.round(value * 100) / 100 || 0;
+    const number = new Intl.NumberFormat(LOCALE_TAGS[locale], { maximumFractionDigits: 2 }).format(
+      rounded,
+    );
+    return unit === '°' ? `${number}°` : `${number}\u00a0${unit}`;
+  }
+  const power = exponent(value);
   const number = new Intl.NumberFormat(LOCALE_TAGS[locale], {
     maximumSignificantDigits: digits,
   }).format(value / 10 ** power);

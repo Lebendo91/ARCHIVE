@@ -594,6 +594,68 @@ test.describe('@visual screenshots', () => {
       await shot('assistant-answer');
     });
 
+    test(`simulation at ${size}`, async ({ page }) => {
+      await page.setViewportSize(viewport);
+      const shot = async (name: string, fullPage = true) => {
+        await waitForFonts(page);
+        await page.screenshot({ path: `visual-audit/${size}/phase11-${name}.png`, fullPage });
+      };
+      const rest = () => page.mouse.move(0, viewport.height - 1);
+
+      await page.goto('/#/simulation');
+      const run = page.getByRole('button', { name: 'Lancer la simulation' });
+      await expect(run).toBeEnabled();
+      await rest();
+      await shot('template');
+
+      await run.click();
+      const voltages = page.getByRole('img', { name: /^Tensions/ });
+      await expect(voltages).toBeVisible();
+      await page.getByRole('checkbox', { name: 'I(E)' }).check();
+      await rest();
+      // The results are below the fold, in the shell's scrolling area.
+      await page.getByRole('group', { name: /^Grandeurs affichées/ }).scrollIntoViewIfNeeded();
+      await shot('transient', false);
+      await page.getByRole('table', { name: 'Valeurs remarquables' }).scrollIntoViewIfNeeded();
+      await shot('key-values', false);
+      await voltages.hover({ position: { x: 380, y: 120 } });
+      await shot('crosshair', false);
+
+      await page
+        .getByRole('combobox', { name: 'Circuit modèle' })
+        .selectOption({ label: 'Circuit RLC série (passe-bande)' });
+      await run.click();
+      await expect(page.getByRole('img', { name: /^Diagramme de Bode, phase/ })).toBeVisible();
+      await rest();
+      await page.getByRole('img', { name: /^Diagramme de Bode, gain/ }).scrollIntoViewIfNeeded();
+      await shot('bode', false);
+
+      await page.getByRole('textbox', { name: 'R1' }).fill('abc');
+      await page.getByRole('textbox', { name: 'Fréquence de fin' }).fill('5');
+      await page.getByRole('textbox', { name: 'R1' }).scrollIntoViewIfNeeded();
+      await shot('invalid', false);
+    });
+
+    test(`simulation failure at ${size}`, async ({ page }) => {
+      await page.setViewportSize(viewport);
+      await seedCore(page, {
+        simulationFailure: {
+          outcome: 'failed',
+          reason: 'singular_matrix',
+          component: 'E',
+          detail: 'Error: singular matrix: check node in\nsimulation(s) aborted',
+          netlist: '',
+        },
+      });
+      await page.goto('/#/simulation');
+      await page.getByRole('button', { name: 'Lancer la simulation' }).click();
+      await page.getByRole('alert').getByText('Messages du simulateur').click();
+      await page.getByRole('alert').scrollIntoViewIfNeeded();
+      await waitForFonts(page);
+      await page.mouse.move(0, viewport.height - 1);
+      await page.screenshot({ path: `visual-audit/${size}/phase11-failure.png` });
+    });
+
     test(`graph and timeline at ${size}`, async ({ page }) => {
       await page.setViewportSize(viewport);
       const seeds = graphState();

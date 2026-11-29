@@ -57,6 +57,8 @@ export const queryKeys = {
   memoryItem: (kind: LinkKind, id: string) => ['memory', 'item', kind, id] as const,
   relations: (kind: LinkKind, id: string) => ['memory', 'relations', kind, id] as const,
   memoryOverview: ['memory', 'overview'] as const,
+  /** Whether the simulator (ngspice) shipped with the application can be found. */
+  simulationEngine: ['simulation', 'engine'] as const,
   /**
    * Under the memory engine's prefix: the graph changes with the relations, the links of notes, the tags and the
    * workspaces, whose changes all refresh that prefix.

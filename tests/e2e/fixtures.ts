@@ -294,6 +294,7 @@ export const ROUTES: readonly { path: string; title: string; name: string }[] = 
   { path: '/graph', title: 'Graphe de connaissances', name: 'graph' },
   { path: '/timeline', title: 'Chronologie', name: 'timeline' },
   { path: '/assistant', title: 'Assistant IA', name: 'assistant' },
+  { path: '/simulation', title: 'Simulation', name: 'simulation' },
   { path: '/workspaces', title: 'Espaces de travail', name: 'workspaces' },
   { path: '/favorites', title: 'Favoris', name: 'favorites' },
   { path: '/recent', title: 'Récemment ouverts', name: 'recent' },

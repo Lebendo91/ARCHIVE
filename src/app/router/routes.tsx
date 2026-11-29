@@ -22,6 +22,7 @@ import { StorageSettings } from '@/modules/settings/StorageSettings';
 import { NotFoundPage } from '@/modules/system/NotFoundPage';
 import { RouteErrorPage } from '@/modules/system/RouteErrorPage';
 import { RouteLoading } from '@/modules/system/RouteLoading';
+import { SimulationPage } from '@/modules/simulation/SimulationPage';
 import { TimelinePage } from '@/modules/timeline/TimelinePage';
 import { WorkspacePage } from '@/modules/workspaces/WorkspacePage';
 import { WorkspacesPage } from '@/modules/workspaces/WorkspacesPage';
@@ -113,6 +114,11 @@ export const appRoutes: RouteObject[] = [
             path: 'assistant',
             element: <AssistantPage />,
             handle: { titleKey: 'nav.assistant' } satisfies RouteHandle,
+          },
+          {
+            path: 'simulation',
+            element: <SimulationPage />,
+            handle: { titleKey: 'nav.simulation' } satisfies RouteHandle,
           },
           {
             path: 'workspaces',

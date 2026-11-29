@@ -37,6 +37,9 @@ describe('values typed in engineering notation', () => {
     expect(formatQuantity(1591.549, 'Hz', 'fr')).toBe('1,59\u00a0kHz');
     expect(formatQuantity(0.0025, 'A', 'fr')).toBe('2,5\u00a0mA');
     expect(formatQuantity(-3.0103, 'dB', 'fr')).toBe('-3,01\u00a0dB');
+    expect(formatQuantity(-0.000171, 'dB', 'fr')).toBe('0\u00a0dB');
+    expect(formatQuantity(-45.0001, '°', 'fr')).toBe('-45°');
+    expect(formatQuantity(60.126, 'dB', 'en')).toBe('60.13\u00a0dB');
     expect(formatQuantity(0, 'V', 'fr')).toBe('0\u00a0V');
   });
 

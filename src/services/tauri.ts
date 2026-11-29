@@ -51,6 +51,8 @@ import type { NotePage } from '@/types/bindings/NotePage';
 import type { NoteQuery } from '@/types/bindings/NoteQuery';
 import type { PdfExtraction } from '@/types/bindings/PdfExtraction';
 import type { SettingsPatch } from '@/types/bindings/SettingsPatch';
+import type { Circuit } from '@/types/bindings/Circuit';
+import type { SimulationOutcome } from '@/types/bindings/SimulationOutcome';
 import type { StorageFolder } from '@/types/bindings/StorageFolder';
 import type { StorageOverview } from '@/types/bindings/StorageOverview';
 import type { SearchHistoryEntry } from '@/types/bindings/SearchHistoryEntry';
@@ -245,6 +247,10 @@ export interface CommandSignatures {
   notes_export_markdown: { args: { id: string; markdown: string }; result: boolean };
   /** Opens a web or e-mail address in the default application (other schemes are refused). */
   app_open_url: { args: { url: string }; result: null };
+  /** Validates the circuit and runs the simulator; a failure of the simulation is an outcome, not an error. */
+  simulation_run: { args: { circuit: Circuit }; result: SimulationOutcome };
+  /** Whether the simulator is installed next to ARCHIVE. */
+  simulation_available: { args: undefined; result: boolean };
 }
 
 export type CommandName = keyof CommandSignatures;
