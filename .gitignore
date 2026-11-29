@@ -10,6 +10,9 @@ dist/
 # Rust / Tauri build output
 src-tauri/target/
 src-tauri/gen/schemas/
+# The simulator built by scripts/ngspice/build-ngspice.sh, copied there by the Windows build only
+src-tauri/binaries/
+ngspice-build/
 
 # Tests and reports
 coverage/

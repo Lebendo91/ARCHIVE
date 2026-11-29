@@ -2,6 +2,7 @@ import {
   Archive,
   Boxes,
   CircleHelp,
+  CircuitBoard,
   Clock,
   History,
   LayoutDashboard,
@@ -40,6 +41,7 @@ export const NAV_SECTIONS: readonly NavSection[] = [
       { to: '/graph', labelKey: 'nav.graph', icon: Waypoints },
       { to: '/timeline', labelKey: 'nav.timeline', icon: History },
       { to: '/assistant', labelKey: 'nav.assistant', icon: MessageSquareText },
+      { to: '/simulation', labelKey: 'nav.simulation', icon: CircuitBoard },
     ],
   },
   {

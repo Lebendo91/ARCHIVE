@@ -101,6 +101,7 @@ export function AboutSettings() {
             </li>
           ))}
         </ul>
+        <p className="mt-4 text-xs text-fg-secondary">{t('about.ngspiceNotice')}</p>
       </Card>
 
       <Card className="flex items-center justify-between gap-4">

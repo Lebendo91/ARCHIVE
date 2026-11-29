@@ -19,6 +19,7 @@ mod perf;
 pub mod repo;
 pub mod search;
 pub mod services;
+pub mod simulation;
 pub mod state;
 pub mod storage;
 pub mod util;
@@ -132,6 +133,8 @@ pub fn run() {
             commands::search::search_history_record,
             commands::search::search_history_delete,
             commands::search::search_history_clear,
+            commands::simulation::simulation_run,
+            commands::simulation::simulation_available,
             commands::memory::memory_item,
             commands::memory::memory_retry,
             commands::memory::memory_overview,

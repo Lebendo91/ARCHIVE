@@ -31,6 +31,7 @@ export const en: Dictionary = {
     graph: 'Knowledge Graph',
     timeline: 'Timeline',
     assistant: 'AI Assistant',
+    simulation: 'Simulation',
     workspacesSection: 'Workspaces',
     allWorkspaces: 'All workspaces',
     createWorkspace: 'New workspace',
@@ -1775,6 +1776,127 @@ export const en: Dictionary = {
       },
     },
   },
+  simulation: {
+    title: 'Electronic simulation',
+    description:
+      'Choose a template circuit, set its values and run the simulation: ngspice computes the curves on your computer, offline.',
+    prototype:
+      'Prototype: five template circuits. ARCHIVE writes the simulated circuit itself; no circuit file it receives is ever run.',
+    template: 'Template circuit',
+    schematic: 'Circuit diagram: {circuit}',
+    theory: 'Theory',
+    theoryHidden: 'Correct the values to see the theoretical landmarks.',
+    values: 'Values',
+    notation: 'Engineering notation: 4.7k, 2k2, 100n, 10µ. M means mega and m milli.',
+    run: 'Run the simulation',
+    empty: 'Run the simulation to see the curves.',
+    engine: {
+      checking: 'Looking for the simulator…',
+      missing: 'The ngspice simulator cannot be found. Reinstall ARCHIVE to restore it.',
+    },
+    parameters: {
+      step: 'Step E',
+      amplitude: 'Amplitude of Ve',
+      frequency: 'Frequency of Ve',
+      r1: 'R1',
+      r2: 'R2',
+      c1: 'C1',
+      l1: 'L1',
+      duration: 'Simulated time',
+      start: 'Start frequency',
+      stop: 'End frequency',
+      invalid: 'Unreadable value. Example: {example}.',
+      range: 'Expected between {minimum} and {maximum}.',
+      order: 'The end frequency must be above the start frequency.',
+    },
+    templates: {
+      rc_charge: {
+        title: 'Charging a capacitor (RC)',
+        description:
+          'A voltage step E charges C1 through R1. The voltage V(out) rises exponentially, with the time constant τ = R1·C1.',
+        theory: 'τ = R1·C1 = {tau}. At t = τ, V(out) reaches 63% of E, that is {charged}.',
+      },
+      rc_low_pass: {
+        title: 'RC low-pass filter',
+        description:
+          'Bode diagram of V(out)/Ve. Beyond the cut-off frequency, the gain falls by 20\u00a0dB per decade.',
+        theory:
+          'Cut-off frequency fc = 1/(2π·R1·C1) = {cutoff}. At fc, the gain is −3\u00a0dB and the phase −45°.',
+      },
+      rlc_series: {
+        title: 'Series RLC circuit (band-pass)',
+        description:
+          'The voltage across R1 peaks at resonance, where the effects of L1 and C1 cancel out.',
+        theory:
+          'Resonance f0 = 1/(2π·√(L1·C1)) = {resonance}. Quality factor Q = {quality}, bandwidth f0/Q = {band}.',
+      },
+      half_wave: {
+        title: 'Half-wave rectifier',
+        description:
+          'The diode D1 only lets the positive half-cycles of Ve through. It keeps about 0.65\u00a0V at its threshold.',
+        theory: 'Expected peak across R1: about {peak} (the amplitude minus the diode threshold).',
+      },
+      inverting_amplifier: {
+        title: 'Inverting amplifier',
+        description:
+          'An operational amplifier in the inverting configuration: V(out) = −(R2/R1)·Ve. Linear model with a gain of 10⁵, no saturation and no bandwidth limit.',
+        theory: 'Theoretical gain −R2/R1 = {gain}. Expected output amplitude: {output}.',
+      },
+    },
+    results: {
+      announce: 'Simulation done in {duration}.',
+      stale: 'The values have changed since this simulation. Run it again to update the curves.',
+      signals: 'Quantities shown (up to {count})',
+      currentConvention:
+        'The current of a source counts as positive when the source delivers it (generator convention).',
+      noneShown: 'Tick a quantity to show its curve.',
+      keyValues: 'Key values',
+      signal: 'Quantity',
+      minimum: 'Minimum',
+      maximum: 'Maximum',
+      final: 'Final value',
+      peakGain: 'Peak gain',
+      peakAt: '{gain} at {frequency}',
+      cutoffs: '−3\u00a0dB frequencies',
+      noCutoff: 'None in the simulated range',
+      duration: 'Computed by ngspice in {duration}.',
+      netlist: 'Generated netlist',
+      netlistHint: 'ARCHIVE writes this netlist from the circuit, then ngspice computes it.',
+    },
+    chart: {
+      summary: '{title}: {curves}.',
+      range: '{curve} from {low} to {high}',
+      legend: 'Legend',
+      voltages: 'Voltages',
+      currents: 'Currents',
+      gain: 'Bode diagram, gain',
+      phase: 'Bode diagram, phase',
+      time: 'Time',
+      frequency: 'Frequency',
+      voltageAxis: 'Voltage',
+      currentAxis: 'Current',
+      gainAxis: 'Gain',
+      phaseAxis: 'Phase',
+    },
+    failure: {
+      title: 'The simulation did not complete',
+      node: 'Node involved: {node}',
+      component: 'Component involved: {component}',
+      detail: 'Simulator messages',
+      reasons: {
+        engine_missing: 'The ngspice simulator cannot be found. Reinstall ARCHIVE to restore it.',
+        singular_matrix:
+          'The circuit has no single solution: a node is cut off from the ground, or two sources impose conflicting voltages.',
+        timestep_too_small:
+          'The simulator could not move forward in time because of a change that is too abrupt. Try less extreme values.',
+        no_convergence:
+          'The simulator found no stable operating point. Check the values of the components.',
+        timed_out:
+          'The simulation ran for more than 30 seconds and was stopped. Shorten the time or the frequency range.',
+        engine_error: 'The simulator refused the circuit. Its messages are shown below.',
+      },
+    },
+  },
   about: {
     version: 'Version',
     commit: 'Commit',
@@ -1787,6 +1909,8 @@ export const en: Dictionary = {
     unavailable: 'Version information is only available in the desktop application.',
     creditsTitle: 'Credits',
     creditsIntro: 'ARCHIVE is built on open-source software and typefaces.',
+    ngspiceNotice:
+      'The ngspice simulator ships as a separate program (ngspice.exe), with its licences in the licenses folder of the installation. Its exact source code, ngspice-47.tar.gz, is published with ARCHIVE’s installers and at sourceforge.net/projects/ngspice.',
     documentationTitle: 'Documentation',
     documentationLink: 'Help and keyboard shortcuts',
   },
@@ -1848,6 +1972,14 @@ export const en: Dictionary = {
             'The assistant answers from what you choose to share: documents, notes, a workspace, or nothing. Before anything is sent, ARCHIVE shows exactly the passages that will leave.',
             'It needs an API key from Anthropic, OpenAI or Google (Settings › Artificial intelligence). The key is kept in the Windows Credential Manager, never in the database, the backups or the logs.',
             'What comes from your documents carries a verified citation that opens the original passage; what comes from the model’s general knowledge is marked as such.',
+          ],
+        },
+        simulation: {
+          title: 'Electronic simulation',
+          paragraphs: [
+            'The Simulation page offers template circuits: charging a capacitor, a low-pass filter, an RLC circuit, a rectifier, an inverting amplifier. Set their values in engineering notation, as in class: 4.7k, 2k2, 100n, 10µ; M means mega and m milli.',
+            'The ngspice simulator computes the curves on this computer, offline. The oscilloscope shows voltages and currents over time, the Bode diagram the gain and the phase; key values and theoretical landmarks are compared at a glance.',
+            'ARCHIVE writes the simulated circuit itself and never runs a circuit file it receives. When a simulation fails, it explains why and shows the simulator’s messages.',
           ],
         },
         backups: {

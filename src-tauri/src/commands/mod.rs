@@ -17,6 +17,7 @@ pub mod memory;
 pub mod notes;
 pub mod search;
 pub mod settings;
+pub mod simulation;
 pub mod storage;
 pub mod workspaces;
 

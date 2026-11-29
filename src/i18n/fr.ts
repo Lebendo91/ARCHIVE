@@ -32,6 +32,7 @@ export const fr = {
     graph: 'Graphe de connaissances',
     timeline: 'Chronologie',
     assistant: 'Assistant IA',
+    simulation: 'Simulation',
     workspacesSection: 'Espaces de travail',
     allWorkspaces: 'Tous les espaces',
     createWorkspace: 'Nouvel espace',
@@ -1823,6 +1824,130 @@ export const fr = {
       },
     },
   },
+  simulation: {
+    title: 'Simulation électronique',
+    description:
+      'Choisissez un circuit modèle, réglez ses valeurs et lancez la simulation\u00a0: ngspice calcule les courbes sur votre ordinateur, sans connexion.',
+    prototype:
+      'Prototype\u00a0: cinq circuits modèles. ARCHIVE écrit lui-même le circuit simulé\u00a0; aucun fichier de circuit reçu n’est exécuté.',
+    template: 'Circuit modèle',
+    schematic: 'Schéma du circuit\u00a0: {circuit}',
+    theory: 'Repères théoriques',
+    theoryHidden: 'Corrigez les valeurs pour afficher les repères théoriques.',
+    values: 'Valeurs',
+    notation: 'Notation ingénieur\u00a0: 4,7k, 2k2, 100n, 10µ. M signifie méga et m milli.',
+    run: 'Lancer la simulation',
+    empty: 'Lancez la simulation pour afficher les courbes.',
+    engine: {
+      checking: 'Recherche du simulateur…',
+      missing: 'Le simulateur ngspice est introuvable. Réinstallez ARCHIVE pour le rétablir.',
+    },
+    parameters: {
+      step: 'Échelon E',
+      amplitude: 'Amplitude de Ve',
+      frequency: 'Fréquence de Ve',
+      r1: 'R1',
+      r2: 'R2',
+      c1: 'C1',
+      l1: 'L1',
+      duration: 'Durée simulée',
+      start: 'Fréquence de début',
+      stop: 'Fréquence de fin',
+      invalid: 'Valeur illisible. Exemple\u00a0: {example}.',
+      range: 'Valeur attendue entre {minimum} et {maximum}.',
+      order: 'La fréquence de fin doit dépasser celle de début.',
+    },
+    templates: {
+      rc_charge: {
+        title: 'Charge d’un condensateur (RC)',
+        description:
+          'Un échelon de tension E charge C1 à travers R1. La tension V(out) monte en exponentielle, avec la constante de temps τ = R1·C1.',
+        theory: 'τ = R1·C1 = {tau}. À t = τ, V(out) atteint 63\u00a0% de E, soit {charged}.',
+      },
+      rc_low_pass: {
+        title: 'Filtre passe-bas RC',
+        description:
+          'Diagramme de Bode de V(out)/Ve. Au-delà de la fréquence de coupure, le gain baisse de 20\u00a0dB par décade.',
+        theory:
+          'Fréquence de coupure fc = 1/(2π·R1·C1) = {cutoff}. À fc, le gain vaut −3\u00a0dB et la phase −45°.',
+      },
+      rlc_series: {
+        title: 'Circuit RLC série (passe-bande)',
+        description:
+          'La tension aux bornes de R1 est maximale à la résonance, quand les effets de L1 et de C1 s’annulent.',
+        theory:
+          'Résonance f0 = 1/(2π·√(L1·C1)) = {resonance}. Facteur de qualité Q = {quality}, bande passante f0/Q = {band}.',
+      },
+      half_wave: {
+        title: 'Redressement simple alternance',
+        description:
+          'La diode D1 ne laisse passer que les alternances positives de Ve. Elle retient environ 0,65\u00a0V à son seuil.',
+        theory:
+          'Crête attendue sur R1\u00a0: environ {peak} (l’amplitude moins le seuil de la diode).',
+      },
+      inverting_amplifier: {
+        title: 'Amplificateur inverseur',
+        description:
+          'Amplificateur opérationnel monté en inverseur\u00a0: V(out) = −(R2/R1)·Ve. Modèle linéaire de gain 10⁵, sans saturation ni limite de bande passante.',
+        theory: 'Gain théorique −R2/R1 = {gain}. Amplitude de sortie attendue\u00a0: {output}.',
+      },
+    },
+    results: {
+      announce: 'Simulation terminée en {duration}.',
+      stale:
+        'Les valeurs ont changé depuis cette simulation. Relancez-la pour mettre les courbes à jour.',
+      signals: 'Grandeurs affichées (jusqu’à {count})',
+      currentConvention:
+        'Le courant d’une source est compté positif quand elle le débite (convention générateur).',
+      noneShown: 'Cochez une grandeur pour afficher sa courbe.',
+      keyValues: 'Valeurs remarquables',
+      signal: 'Grandeur',
+      minimum: 'Minimum',
+      maximum: 'Maximum',
+      final: 'Valeur finale',
+      peakGain: 'Gain maximal',
+      peakAt: '{gain} à {frequency}',
+      cutoffs: 'Fréquences à −3\u00a0dB',
+      noCutoff: 'Aucune dans la plage simulée',
+      duration: 'Calculé par ngspice en {duration}.',
+      netlist: 'Netlist générée',
+      netlistHint: 'ARCHIVE écrit cette netlist à partir du circuit, puis ngspice la calcule.',
+    },
+    chart: {
+      summary: '{title}\u00a0: {curves}.',
+      range: '{curve} de {low} à {high}',
+      legend: 'Légende',
+      voltages: 'Tensions',
+      currents: 'Courants',
+      gain: 'Diagramme de Bode, gain',
+      phase: 'Diagramme de Bode, phase',
+      time: 'Temps',
+      frequency: 'Fréquence',
+      voltageAxis: 'Tension',
+      currentAxis: 'Courant',
+      gainAxis: 'Gain',
+      phaseAxis: 'Phase',
+    },
+    failure: {
+      title: 'La simulation n’a pas abouti',
+      node: 'Nœud en cause\u00a0: {node}',
+      component: 'Composant en cause\u00a0: {component}',
+      detail: 'Messages du simulateur',
+      reasons: {
+        engine_missing:
+          'Le simulateur ngspice est introuvable. Réinstallez ARCHIVE pour le rétablir.',
+        singular_matrix:
+          'Le circuit n’a pas de solution unique\u00a0: un nœud est isolé de la masse, ou deux sources imposent des tensions contradictoires.',
+        timestep_too_small:
+          'Le simulateur n’a pas pu avancer dans le temps, à cause d’une variation trop brutale. Essayez des valeurs moins extrêmes.',
+        no_convergence:
+          'Le simulateur n’a pas trouvé de point de fonctionnement stable. Vérifiez les valeurs des composants.',
+        timed_out:
+          'La simulation a duré plus de 30\u00a0secondes et a été arrêtée. Réduisez la durée ou la plage de fréquences.',
+        engine_error: 'Le simulateur a refusé le circuit. Ses messages sont détaillés ci-dessous.',
+      },
+    },
+  },
   about: {
     version: 'Version',
     commit: 'Commit',
@@ -1836,6 +1961,8 @@ export const fr = {
       'Les informations de version ne sont disponibles que dans l’application de bureau.',
     creditsTitle: 'Crédits',
     creditsIntro: 'ARCHIVE s’appuie sur des logiciels et des polices libres.',
+    ngspiceNotice:
+      'Le simulateur ngspice est livré comme programme séparé (ngspice.exe), avec ses licences dans le dossier licenses de l’installation. Son code source exact, ngspice-47.tar.gz, est publié avec les installateurs d’ARCHIVE et sur sourceforge.net/projects/ngspice.',
     documentationTitle: 'Documentation',
     documentationLink: 'Aide et raccourcis clavier',
   },
@@ -1898,6 +2025,14 @@ export const fr = {
             'L’assistant répond à partir de ce que vous choisissez de partager\u00a0: des documents, des notes, un espace, ou rien. Avant l’envoi, ARCHIVE montre exactement les passages qui partiront.',
             'Il faut une clé API d’Anthropic, d’OpenAI ou de Google (Paramètres › Intelligence artificielle). La clé est rangée dans le Gestionnaire d’identifiants de Windows, jamais dans la base, les sauvegardes ou les journaux.',
             'Ce qui vient de vos documents porte une citation vérifiée qui ouvre le passage d’origine\u00a0; ce qui vient des connaissances générales du modèle est signalé comme tel.',
+          ],
+        },
+        simulation: {
+          title: 'Simulation électronique',
+          paragraphs: [
+            'La page Simulation propose des circuits modèles\u00a0: charge d’un condensateur, filtre passe-bas, circuit RLC, redressement, amplificateur inverseur. Réglez leurs valeurs en notation ingénieur, comme en cours\u00a0: 4,7k, 2k2, 100n, 10µ\u00a0; M signifie méga et m milli.',
+            'Le simulateur ngspice calcule les courbes sur cet ordinateur, sans connexion. L’oscilloscope montre les tensions et les courants dans le temps, le diagramme de Bode le gain et la phase\u00a0; les valeurs remarquables et les repères théoriques se comparent d’un coup d’œil.',
+            'ARCHIVE écrit lui-même le circuit simulé et n’exécute jamais un fichier de circuit reçu. Quand une simulation échoue, il en explique la cause et montre les messages du simulateur.',
           ],
         },
         backups: {

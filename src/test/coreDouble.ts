@@ -1,6 +1,8 @@
 import type { AiProviderView } from '../types/bindings/AiProviderView';
 import type { BackupCheck } from '../types/bindings/BackupCheck';
 import type { BackupRecord } from '../types/bindings/BackupRecord';
+import type { Circuit } from '../types/bindings/Circuit';
+import type { SimulationOutcome } from '../types/bindings/SimulationOutcome';
 import type { ExportScope } from '../types/bindings/ExportScope';
 import type { IntegrityProblem } from '../types/bindings/IntegrityProblem';
 import type { IntegrityReport } from '../types/bindings/IntegrityReport';
@@ -181,6 +183,12 @@ export interface CoreDoubleState {
   integrityProblems: IntegrityProblem[];
   /** What the next file dialogs of « Find the file » return: the same file, another one, or cancelled. */
   relinkPicks: ('same' | 'other' | null)[];
+  /** Whether the simulator ships with the installation (Phase 11). */
+  simulationEngine: boolean;
+  /** What every simulation answers instead of curves, when set: a failure explained by the simulator. */
+  simulationFailure: Extract<SimulationOutcome, { outcome: 'failed' }> | null;
+  /** Circuits sent to the simulator, in order. */
+  simulations: Circuit[];
 }
 
 /** An answer a provider writes in the double: its pieces, and how it ends. */
@@ -294,6 +302,9 @@ export function createCoreDouble(
     missingFiles: initial?.missingFiles ?? [],
     integrityProblems: initial?.integrityProblems ?? [],
     relinkPicks: initial?.relinkPicks ?? [],
+    simulationEngine: initial?.simulationEngine ?? true,
+    simulationFailure: initial?.simulationFailure ?? null,
+    simulations: initial?.simulations ?? [],
   };
 
   const fail = (code: string, message: string): never => {
@@ -3647,6 +3658,110 @@ export function createCoreDouble(
         truncated,
         edgesTruncated: kept.length > EDGES_MAX,
         items,
+      };
+    },
+    // Simulation (Phase 11): a stand-in for ngspice that answers with analytic curves, enough to test the
+    // interface. The fidelity of the real simulator is tested in the native core (src-tauri/src/simulation).
+    simulation_available: () => state.simulationEngine,
+    simulation_run: (args): SimulationOutcome => {
+      const circuit = structuredClone(args?.circuit as Circuit);
+      state.simulations.push(circuit);
+      const lines = circuit.components.map((component) => `${component.kind} ${component.name}`);
+      const netlist = ['* ARCHIVE', ...lines, '.end'].join('\n');
+      if (state.simulationFailure) {
+        return { ...structuredClone(state.simulationFailure), netlist };
+      }
+      const named = (name: string) =>
+        circuit.components.find((component) => component.name === name);
+      const resistor = (name: string, fallback: number) => {
+        const component = named(name);
+        return component?.kind === 'resistor' ? component.ohms : fallback;
+      };
+      const r1 = resistor('R1', 1e3);
+      const capacitor = named('C1');
+      const c1 = capacitor?.kind === 'capacitor' ? capacitor.farads : 1e-6;
+      const degrees = 180 / Math.PI;
+      if (circuit.analysis.type === 'ac') {
+        const { start, stop, pointsPerDecade } = circuit.analysis;
+        const count = Math.round(Math.log10(stop / start) * pointsPerDecade) + 1;
+        const axis = Array.from(
+          { length: count },
+          (_, index) => start * 10 ** (index / pointsPerDecade),
+        );
+        const inductor = named('L1');
+        // A first-order low-pass filter, or the band-pass of a series RLC circuit across its resistor.
+        const response = axis.map((frequency) => {
+          if (inductor?.kind !== 'inductor') {
+            const ratio = 2 * Math.PI * frequency * r1 * c1;
+            return { magnitude: 1 / Math.hypot(1, ratio), phase: -Math.atan(ratio) * degrees };
+          }
+          const resonance = 1 / (2 * Math.PI * Math.sqrt(inductor.henries * c1));
+          const quality = Math.sqrt(inductor.henries / c1) / r1;
+          const detuning = quality * (frequency / resonance - resonance / frequency);
+          return { magnitude: 1 / Math.hypot(1, detuning), phase: -Math.atan(detuning) * degrees };
+        });
+        return {
+          outcome: 'completed',
+          result: {
+            axis,
+            signals: [
+              {
+                quantity: 'voltage',
+                of: 'in',
+                values: axis.map(() => 1),
+                phase: axis.map(() => 0),
+              },
+              {
+                quantity: 'voltage',
+                of: 'out',
+                values: response.map((point) => point.magnitude),
+                phase: response.map((point) => point.phase),
+              },
+            ],
+            netlist,
+            durationMs: 42,
+          },
+        };
+      }
+      const stop = circuit.analysis.type === 'transient' ? circuit.analysis.stop : 1e-3;
+      const axis = Array.from({ length: 201 }, (_, index) => (stop * index) / 200);
+      const source = circuit.components.find((component) => component.kind === 'voltage_source');
+      const waveform = source?.kind === 'voltage_source' ? source.waveform : null;
+      let input: number[];
+      let output: number[];
+      let current: number[];
+      if (waveform?.shape === 'pulse') {
+        // The charge of C1 through R1.
+        const tau = r1 * c1;
+        input = axis.map((time) => (time > 0 ? waveform.high : 0));
+        output = axis.map((time) => waveform.high * (1 - Math.exp(-time / tau)));
+        current = input.map((volts, index) => (volts - (output[index] ?? 0)) / r1);
+      } else {
+        const amplitude = waveform?.shape === 'sine' ? waveform.amplitude : 0;
+        const frequency = waveform?.shape === 'sine' ? waveform.frequency : 50;
+        input = axis.map((time) => amplitude * Math.sin(2 * Math.PI * frequency * time));
+        if (named('U1')) {
+          // The inverting amplifier: its gain, the current through R1 towards the virtual ground.
+          output = input.map((volts) => (-resistor('R2', 1e4) / r1) * volts);
+          current = input.map((volts) => volts / r1);
+        } else {
+          // The half-wave rectifier: the diode keeps about 0.65 V.
+          output = input.map((volts) => Math.max(volts - 0.65, 0));
+          current = output.map((volts) => volts / r1);
+        }
+      }
+      return {
+        outcome: 'completed',
+        result: {
+          axis,
+          signals: [
+            { quantity: 'voltage', of: 'in', values: input },
+            { quantity: 'voltage', of: 'out', values: output },
+            { quantity: 'current', of: source?.name ?? 'V1', values: current },
+          ],
+          netlist,
+          durationMs: 42,
+        },
       };
     },
   };

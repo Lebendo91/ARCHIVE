@@ -10,4 +10,6 @@ export const CREDITS: readonly { name: string; licence: string }[] = [
   { name: 'Inter', licence: 'SIL OFL 1.1' },
   { name: 'Space Grotesk', licence: 'SIL OFL 1.1' },
   { name: 'JetBrains Mono', licence: 'SIL OFL 1.1' },
+  // The simulator, a separate executable: BSD, with numparam (LGPL) and cppduals (MPL); ARCHITECTURE §17.1.
+  { name: 'ngspice', licence: 'BSD-3-Clause, LGPL-2.0+, MPL-2.0' },
 ];

@@ -1,0 +1,9 @@
+{
+  "$schema": "https://schema.tauri.app/config/2",
+  "bundle": {
+    "externalBin": ["binaries/ngspice"],
+    "resources": {
+      "binaries/ngspice-COPYING.txt": "licenses/ngspice-COPYING.txt"
+    }
+  }
+}

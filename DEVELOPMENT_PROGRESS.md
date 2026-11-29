@@ -5,6 +5,12 @@
 
 ## Phase courante
 
+**Phase 11 — Simulation électronique (prototype ngspice) : terminée et validée le 2026-11-29.** C'est une
+extension demandée par le porteur du projet (ARCHITECTURE §17). Sur la branche `phase/11-simulation`, la CI
+est au vert (run 46285681574), ainsi que le build Windows (run 46285681566). ngspice 47 y est compilé,
+contrôlé, livré, installé et désinstallé avec ARCHIVE, et les simulations tournent avec l'exécutable livré.
+La fusion dans `main` se fait par pull request.
+
 **Les dix phases du cahier des charges sont terminées.** Phase 10 — Sauvegarde, sécurité, optimisation et
 packaging : **terminée et validée le 2026-11-29**, fusionnée dans `main` par la pull request Lebendo91/ARCHIVE#7
 (commit `c91bbab` ; CI de la pull request au vert : run 46217973722 ; CI de `main` au vert : runs 46218389901
@@ -27,6 +33,7 @@ phases ; une reprise automatique est programmée après chaque réinitialisation
 | 8 | Graphe de connaissances et chronologie | ✅ Terminée |
 | 9 | Assistant IA | ✅ Terminée |
 | 10 | Sauvegarde, sécurité, optimisation et packaging | ✅ Terminée |
+| 11 | Simulation électronique (extension, prototype ngspice) | ✅ Terminée |
 
 ---
 
@@ -45,6 +52,225 @@ phases ; une reprise automatique est programmée après chaque réinitialisation
    (commerciale ou libre), puis `bundle.license` / `licenseFile`.
 5. **Version de la première diffusion** (0.1.0 aujourd'hui) et, si souhaité, **page d'accueil** affichée par
    Windows (`bundle.homepage`, l'adresse du dépôt contiendrait l'identifiant GitHub).
+6. **Validation juridique de ngspice** (Phase 11), avant de vendre une version qui l'embarque. Les points à faire
+   confirmer par un juriste sont la conformité BSD et LGPL (`numparam`) d'un exécutable livré à côté d'ARCHIVE,
+   avec ses notices et ses sources (ARCHITECTURE §17.1).
+
+---
+
+## Phase 11 — Simulation électronique, prototype ngspice (terminée le 2026-11-29)
+
+Extension demandée par le porteur du projet, hors du cahier des charges initial (ARCHITECTURE §17).
+
+### Tâches réalisées
+
+| # | Tâche | État |
+|---|---|---|
+| 11.1 | Décisions et vérifications préalables : licences (rapport + `COPYING` de l'archive 47), intégration (rapport, essais), sécurité (shell, `.include`, `.spiceinit` vérifiés), exactitude (charge RC) | ✅ |
+| 11.2 | Compiler ngspice 47 sans composant GPL (Linux et Windows), sources vérifiées, notices de licence | ✅ |
+| 11.3 | Cœur Rust : circuit structuré et validé, netlist générée, processus séparé avec délai, lecture du fichier raw, erreurs expliquées | ✅ |
+| 11.4 | Fidélité : circuits de référence comparés à leurs formules (RC, RL, RLC, Bode, diode, AOP, redressement) | ✅ |
+| 11.5 | Interface prototype : circuits modèles, valeurs en notation ingénieur, oscilloscope et Bode | ✅ |
+| 11.6 | Validation (unitaires, bout en bout, natif, visuel, simulation réelle sous Windows dans la CI), aide, crédits, documentation | ✅ |
+
+### Validation
+
+- **Sécurité** : aucune netlist reçue n'est exécutée ; un circuit est une structure validée par le cœur, qui écrit
+  lui-même la netlist (tests d'injection dans les noms et les nœuds). ngspice tourne comme processus séparé, avec
+  `-n`, dans un dossier vide supprimé après usage, l'environnement vidé et un délai de 30 s (test d'une simulation
+  trop longue, arrêtée et nettoyée).
+- **Fidélité** : huit circuits comparés à leur solution analytique, sur le ngspice 47 livré (CI Linux et Windows).
+- **Licences** : binaire sans composant GPL, dépendances contrôlées par script, notices et sources jointes aux
+  installateurs. La validation par un juriste reste à faire (action 6 du porteur).
+- **Accessibilité** : audit axe sans violation sur la page avant et après simulation, sur le Bode et sur un échec ;
+  résumé de chaque graphique et tableau des valeurs pour les lecteurs d'écran ; tout se fait au clavier.
+- **Aucune donnée factice dans le produit** : les courbes viennent de ngspice. Seule la doublure des tests répond
+  par des courbes analytiques.
+
+### Tests exécutés
+
+- `npm run typecheck`, `npm run lint`, `npm run format:check` : OK.
+- `npm test` : 233/233 (31 fichiers). Phase 11 : 8 scénarios de la page (`src/app/Phase11.test.tsx`), 5 de la
+  notation ingénieur, 4 des aides de tracé.
+- `npm run test:e2e` : 91/91, dont 2 scénarios de la Phase 11 (simulation, réticule, clavier, Bode, échec ; audit
+  axe à chaque étape) ; la page Simulation est aussi dans les parcours d'accessibilité et de navigation.
+- `cargo fmt --check`, `cargo clippy --all-targets -- -D warnings` : OK ; `cargo test` : 405 réussis, 4 mesures
+  ignorées par défaut. Simulation : 29 tests (validation, injection, netlist, fichier raw, classification des
+  erreurs, délai, convention des courants, fidélité de 8 circuits) sur ngspice 42.
+- `scripts/validate-native-phase11.py` (binaire de production sous Xvfb, ngspice 42 réel) : 5/5. La page affiche
+  V(out) = 4,727 V à 2,909 ms, soit exactement 5·(1 − e^(−2,909)).
+- `npm run test:visual` : scénarios « simulation » et « simulation failure » à 1440, 1280 et 1100 px (gabarit,
+  courbes, valeurs remarquables, réticule, Bode, champs invalides, échec), captures revues.
+- CI : run 46285681574 « CI » (Linux : ngspice 47 compilé et contrôlé, tests de simulation exigés) et run
+  46285681566 « Windows build » : ngspice 47 autonome, qui n'importe que des DLL de Windows ; installateurs NSIS
+  et MSI ; installation, démarrage et désinstallation, `ngspice.exe` compris ; 25/25 tests du coffre
+  d'identifiants et de la simulation (fidélité des 8 circuits comprise) avec le ngspice livré.
+
+### Défauts corrigés en cours de phase
+
+- ngspice 47 ne compile pas sans XSPICE : XSPICE est gardé, mais ses modèles ne sont jamais livrés.
+- GCC 14+ (MSYS2) refusait des déclarations implicites dans un modèle XSPICE : `CFLAGS` explicites.
+- L'exécutable Windows dépendait de `libstdc++-6.dll` et `libwinpthread-1.dll` : `-all-static` sur son seul lien.
+- cppduals (MPL 2.0), absent du `COPYING` de ngspice, ajouté à la notice livrée.
+- Deux sources en conflit sortaient en erreur avec un fichier de résultats rempli de zéros : le succès se juge
+  au code de sortie.
+- ngspice 47 lisait une fréquence de 9·10¹⁸³ Hz (partie imaginaire non initialisée) : l'axe AC est lu sur les
+  parties réelles.
+- Le courant d'une source sortait négatif quand elle débite (convention de SPICE) : il est rendu en convention
+  générateur.
+- Le test du délai maximal passait sous Linux mais pas sous Windows. Sa netlist demandait 10¹³ points de sortie,
+  et ngspice 47 sous Windows s'arrêtait aussitôt au lieu de tourner. Cause probable, non établie : ngspice compte
+  les instants dans un `int` (`dctran.c`), que ce nombre dépasse. La netlist garde un pas interne de 1 ps, mais
+  avec un pas de sortie de 1 ms ; si la simulation se termine d'elle-même, le test cite le journal de ngspice.
+- Interface : la légende entrait dans le nom accessible de chaque graphique, désormais nommé par son seul titre.
+
+### Fichiers créés
+
+- `scripts/ngspice/build-ngspice.sh`, `scripts/ngspice/check-ngspice.sh`, `scripts/validate-native-phase11.py`
+- `src-tauri/src/simulation/` (`mod.rs`, `netlist.rs`, `engine.rs`, `raw.rs`, `tests.rs`),
+  `src-tauri/src/commands/simulation.rs`, `src-tauri/tauri.windows.conf.json`
+- `src/types/bindings/` : `Analysis`, `Circuit`, `Component`, `FailureReason`, `Quantity`, `Signal`,
+  `SimulationOutcome`, `SimulationResult`, `Waveform`
+- `src/services/simulation.ts`
+- `src/modules/simulation/` : `units.ts`, `chart.ts`, `templates.ts`, `schematic.ts`, `SchematicView.tsx`,
+  `Oscilloscope.tsx`, `SimulationResults.tsx`, `SimulationPage.tsx`, avec `units.test.ts` et `chart.test.ts`
+- `src/app/Phase11.test.tsx`, `tests/e2e/phase11.spec.ts`
+
+### Fichiers modifiés
+
+- `.github/workflows/ci.yml` (ngspice 47 compilé et exigé par les tests), `.github/workflows/windows-build.yml`
+  (compilation MSYS2, contrôle, livraison, tests de simulation, sources et notice jointes), `.gitignore`
+- `src-tauri/src/lib.rs`, `src-tauri/src/commands/mod.rs`
+- `src/services/tauri.ts`, `src/services/queries.ts`, `src/app/router/routes.tsx`,
+  `src/components/layout/navigation.ts`, `src/i18n/fr.ts`, `src/i18n/en.ts`, `src/modules/help/HelpPage.tsx`,
+  `src/modules/settings/credits.ts`, `src/modules/settings/AboutSettings.tsx`
+- `src/test/coreDouble.ts`, `tests/e2e/fixtures.ts`, `tests/e2e/visual.spec.ts`, `src/app/App.test.tsx`
+- `ARCHITECTURE.md` (§17, décisions), `CHANGELOG.md`, `DEVELOPMENT_PROGRESS.md`
+
+### Dépendances ajoutées
+
+- Aucune dépendance npm ni Cargo.
+- ngspice 47, compilé depuis ses sources dans la CI (script versionné, SHA-256 épinglé) et livré à côté
+  d'ARCHIVE sous Windows. La CI installe en plus bison et flex (Linux) et les paquets MSYS2 de compilation (Windows).
+- Développement : ngspice 42 d'Ubuntu (apt), dans le conteneur seulement.
+
+### Éléments reportés (volontairement, sans simulation)
+
+- Éditeur de schéma, enregistrement et partage des circuits (packs de cours) : décision du porteur après les
+  retours des enseignants sur le prototype.
+- Transistors et autres composants, sources commandées, modèles de fabricants.
+- Assistance de l'IA sur une simulation, électronique de puissance et automatisme (type PSIM).
+
+### Limites restantes
+
+- Prototype : cinq circuits modèles. L'amplificateur opérationnel est linéaire (gain 10⁵, sans saturation ni
+  limite de bande passante), la diode a un modèle générique.
+- La simulation n'existe que dans l'application de bureau ; ngspice 47 n'est livré que sous Windows (cible du
+  projet). Le développement local utilise ngspice 42.
+- La validation juridique de la livraison de ngspice reste à faire avant la vente.
+
+### Détail des tâches
+
+### 11.1 — Décisions et vérifications préalables (terminée le 2026-11-29)
+
+- **Recherches confiées à deux sous-agents** (modèle Sonnet), l'une sur les licences et l'autre sur l'intégration.
+  Elles ont été vérifiées ici sur l'archive réelle et sur le moteur.
+- **Licences** :
+  - ngspice 47 (2026-08-11) est sous BSD modifiée, avec des exceptions lues dans le `COPYING` de l'archive : KLU,
+    OSDI, XSPICE `table`, `numparam` ;
+  - le paquet MSYS2 lie FFTW et readline (GPL), d'où la décision de compiler ngspice nous-mêmes (ARCHITECTURE §17.1) ;
+  - l'archive est vérifiée : MD5 identique à celui publié par SourceForge, SHA-256 épinglé.
+- **Intégration** : processus séparé plutôt que bibliothèque (isolation, délai maximal, LGPL). Les liaisons Rust
+  existantes ne sont pas maintenues.
+- **Essais sur ngspice 42** (Ubuntu 24.04, installé pour le développement) :
+  - exactitude : charge RC à t = τ, 2τ, 3τ et 5τ identique à la formule (écart < 0,001 %) ;
+  - un bloc `.control` avec `shell` exécute une commande (fichier créé) ;
+  - `.include` lit n'importe quel fichier et le cite dans le message d'erreur ;
+  - le `.spiceinit` du dossier courant s'exécute au démarrage, mais il est ignoré avec `-n` ;
+  - une erreur fatale provoque `exit(1)`.
+
+  D'où la règle : aucune netlist reçue n'est jamais exécutée (ARCHITECTURE §17.2).
+- Le `configure` de l'archive n'a pas été exécuté dans le conteneur : le refus de l'outil de contrôle était fondé,
+  car c'est du code téléchargé. La compilation se fera dans la CI.
+- Limites de la recherche : `ngspice.sourceforge.io`, `v2.tauri.app`, `docs.rs` et `packages.msys2.org` ne sont pas
+  joignables depuis l'environnement. Les points correspondants ont été vérifiés sur les sources (archive, dépôts
+  GitHub de Tauri et de MSYS2) ou restent à vérifier pendant la compilation.
+
+### 11.2 — Compiler ngspice 47 sans composant GPL (terminée le 2026-11-29)
+
+- `scripts/ngspice/build-ngspice.sh` télécharge l'archive, vérifie son SHA-256, puis compile sans OSDI, KLU,
+  readline, FFTW ni OpenMP. La compilation tourne dans la CI uniquement : Linux, et Windows sous MSYS2 MINGW64.
+- `scripts/ngspice/check-ngspice.sh` contrôle chaque binaire avant usage :
+  - c'est bien ngspice 47, sans KLU ;
+  - il ne dépend d'aucune bibliothèque hors du système (sous Windows, seulement des DLL de Windows) ;
+  - il simule un diviseur en mode batch (2,5 V attendus).
+- Défauts trouvés par la CI, puis corrigés :
+  - ngspice 47 ne compile pas sans XSPICE (`OPT_ENH_RSHUNT`). XSPICE est gardé, mais ses modèles `.cm` ne sont
+    jamais livrés ;
+  - le GCC 14+ de MSYS2 refuse des déclarations implicites dans un modèle XSPICE : `CFLAGS` explicites ;
+  - l'exécutable Windows dépendait de `libstdc++-6.dll` et `libwinpthread-1.dll`. Cause : HICUM L2, en C++, est
+    lié par le pilote C, et libtool garde `-static` pour lui. Correctif : `-all-static`, pour le seul lien de
+    l'exécutable ;
+  - cppduals (MPL 2.0), utilisé par HICUM L2, manque dans le `COPYING` de ngspice ; il a été trouvé en lisant les
+    sources et ajouté à la notice livrée, avec la bibliothèque d'exécution de GCC et winpthreads.
+- Livraison Windows :
+  - `ngspice.exe` via `bundle.externalBin`, avec la notice `licenses/ngspice-COPYING.txt` ;
+  - l'archive source et la notice sont jointes aux installateurs dans les artefacts de la CI ;
+  - l'installation et la désinstallation de `ngspice.exe` sont vérifiées pour NSIS et pour le MSI.
+
+### 11.3 — Cœur Rust (terminée le 2026-11-29)
+
+- `src-tauri/src/simulation/` :
+  - `mod.rs` : types du circuit, exportés en TypeScript, et validation stricte ;
+  - `netlist.rs` : la netlist, écrite par le cœur ;
+  - `engine.rs` : processus séparé, lancé avec `-b -n -r` dans un dossier vide supprimé après usage,
+    environnement vidé, sans console, avec un délai de 30 s ; une simulation à la fois ;
+  - `raw.rs` : lecture bornée du fichier de résultats ;
+  - classification des erreurs du simulateur.
+- Commandes `simulation_run` et `simulation_available`.
+- Défauts corrigés :
+  - le succès se juge au code de sortie : deux sources en conflit écrivent un fichier de zéros, puis sortent en
+    erreur ;
+  - l'axe AC est lu sur les parties réelles, car ngspice 47 laisse une partie imaginaire non initialisée ;
+  - le courant des sources est rendu en convention générateur.
+
+### 11.4 — Fidélité (terminée le 2026-11-29)
+
+- Huit circuits sont comparés à leur solution analytique : diviseur (avec le courant débité), charge RC, montée RL,
+  Bode RC (−3,0103 dB à fc), résonance RLC, diode (loi de Shockley), amplificateur inverseur à gain fini et
+  redressement simple alternance.
+- Ils tournent sur ngspice 42 en local, et sur ngspice 47 dans la CI Linux et sous Windows, où
+  `ARCHIVE_REQUIRE_NGSPICE` interdit de les sauter.
+
+### 11.5 — Interface prototype (terminée le 2026-11-29)
+
+- Page « Simulation » (`src/modules/simulation/`) :
+  - cinq circuits modèles, chacun avec son schéma aux symboles CEI ;
+  - champs en notation ingénieur, chaque erreur expliquée ;
+  - repères théoriques ;
+  - oscilloscope et diagramme de Bode en SVG, avec réticule ;
+  - valeurs remarquables ;
+  - échecs expliqués, netlist visible ;
+  - avertissement quand les valeurs ont changé depuis la dernière simulation.
+- Visualisation conforme à la méthode de la compétence de visualisation de données (ARCHITECTURE §17.4) :
+  - un axe par graphique ;
+  - palette des jetons validée par le script ;
+  - teinte attachée à la courbe ;
+  - légende, étiquettes directes, résumé et tableau pour les lecteurs d'écran.
+- Doublure du cœur pour les tests (`simulation_run`, `simulation_available`) : elle répond par des courbes
+  analytiques.
+
+### 11.6 — Validation, aide, crédits et documentation (terminée le 2026-11-29)
+
+- Aide : rubrique « Simulation électronique » dans le guide d'utilisation.
+- « À propos » : ngspice et ses licences (BSD-3-Clause, LGPL-2.0+, MPL-2.0), avec l'emplacement de ses licences
+  dans l'installation et de ses sources exactes.
+- `scripts/validate-native-phase11.py` : le binaire de production lance une simulation avec le vrai ngspice.
+- Défaut trouvé par la CI Windows et corrigé : le contrôle de ngspice lançait le diviseur avec un chemin relatif,
+  invalide depuis son dossier de travail. Le build de ngspice est désormais gardé en cache dès qu'il est contrôlé.
+- Documentation : ARCHITECTURE §17 (licences complétées, intégration, §17.4 interface, décisions), CHANGELOG,
+  ce suivi.
+- Pull request vers `main` une fois la CI de la branche au vert ; la fusion est consignée ensuite.
 
 ---
 
@@ -1183,11 +1409,13 @@ Les résultats complets sont dans [docs/ENVIRONMENT_AUDIT.md](docs/ENVIRONMENT_A
 
 ## ▶ Action suivante exacte
 
-**Le développement prévu par le cahier des charges est terminé** (phases 0 à 10, toutes validées).
+**La Phase 11 (simulation électronique, prototype) est terminée.** Dernière étape : fusionner sa pull request dans
+`main` une fois sa CI au vert, puis consigner la fusion ici. Rien d'autre n'est en attente côté développement.
 
-1. Rien n'est en attente côté développement : la Phase 10 est fusionnée et `main` est au vert.
-2. Les décisions qui restent appartiennent au porteur du projet (« Actions en attente » ci-dessus) : identifiant
-   d'application, signature de marque, certificat de signature de code, licence, version et page d'accueil. Une
-   fois prises, elles se reportent dans `src-tauri/tauri.conf.json` (et un secret GitHub Actions pour le certificat).
-3. Toute évolution ultérieure suit les mêmes règles (CLAUDE.md) : nouvelle branche depuis `main`, tests, validation,
-   documentation, pull request.
+1. Le porteur du projet fait essayer le prototype aux enseignants de l'IUT, puis décide de la suite : éditeur de
+   schéma, enregistrement et partage des circuits en packs de cours, autres composants, aide de l'IA sur une
+   simulation, électronique de puissance et automatisme. Chaque piste deviendra une phase, décrite avant d'être
+   commencée.
+2. Avant de vendre une version qui embarque ngspice : validation juridique (action 6 ci-dessus).
+3. Toute évolution suit les règles de CLAUDE.md : nouvelle branche depuis `main`, tests, validation, documentation,
+   pull request.
