@@ -523,3 +523,165 @@ describe('restoration at start', () => {
     ).toHaveTextContent(KEPT);
   });
 });
+
+describe('settings (specification §15)', () => {
+  it('saves the startup page, and sends new content to the default workspace', async () => {
+    const research = seedWorkspace('Recherche');
+    const old = seedWorkspace('Ancien', { isArchived: true });
+    const { calls, settings } = mockNativeRuntime({}, { core: { workspaces: [research, old] } });
+    const { user } = renderApp('/settings');
+    await screen.findByRole('heading', { level: 1, name: 'Général' });
+
+    const startup = screen.getByRole('group', { name: 'Au démarrage' });
+    expect(within(startup).getByRole('radio', { name: /Vue d’ensemble/ })).toBeChecked();
+    await user.click(within(startup).getByRole('radio', { name: /Bibliothèque/ }));
+    await waitFor(() => {
+      expect(settings.startupPage).toBe('library');
+    });
+    expect(within(startup).getByRole('radio', { name: /Bibliothèque/ })).toBeChecked();
+
+    // Only the workspaces new content can go into: the archived one is not offered.
+    const chooser = screen.getByRole('combobox', { name: 'Espace de travail par défaut' });
+    expect(
+      within(chooser)
+        .getAllByRole('option')
+        .map((option) => option.textContent),
+    ).toEqual(['Aucun\u00a0: hors de tout espace de travail', 'Recherche']);
+    await user.selectOptions(chooser, 'Recherche');
+    await waitFor(() => {
+      expect(settings.defaultWorkspace).toBe(research.workspace.id);
+    });
+
+    // A note created outside any workspace goes there, and so do documents imported outside a workspace.
+    await user.click(screen.getByRole('link', { name: 'Notes' }));
+    await screen.findByRole('heading', { level: 1, name: 'Notes' });
+    const [newNote] = within(screen.getByRole('main')).getAllByRole('button', {
+      name: 'Nouvelle note',
+    });
+    if (!newNote) {
+      throw new Error('The Notes page has no button to create a note');
+    }
+    await user.click(newNote);
+    await waitFor(() => {
+      expect(calls.find((call) => call.command === 'notes_create')?.args).toMatchObject({
+        input: { workspaceId: research.workspace.id },
+      });
+    });
+    await user.click(screen.getByRole('link', { name: 'Bibliothèque' }));
+    await user.click(await screen.findByRole('button', { name: 'Importer' }));
+    await waitFor(() => {
+      expect(calls.find((call) => call.command === 'documents_import_pick')?.args).toMatchObject({
+        target: { workspaceId: research.workspace.id },
+      });
+    });
+
+    // Back to none: content created outside a workspace stays outside any workspace.
+    await user.click(screen.getByRole('link', { name: 'Paramètres' }));
+    await user.selectOptions(
+      await screen.findByRole('combobox', { name: 'Espace de travail par défaut' }),
+      '',
+    );
+    await waitFor(() => {
+      expect(settings.defaultWorkspace).toBeNull();
+    });
+    expect(calls.filter((call) => call.command === 'settings_update').at(-1)?.args).toEqual({
+      patch: { defaultWorkspace: null },
+    });
+  });
+
+  it('offers to create a workspace when there is none to choose', async () => {
+    mockNativeRuntime();
+    const { user } = renderApp('/settings');
+    expect(
+      await screen.findByText('Aucun espace de travail actif pour le moment.'),
+    ).toBeInTheDocument();
+    await user.click(screen.getByRole('button', { name: 'Créer un espace de travail' }));
+    expect(await screen.findByRole('dialog', { name: 'Nouvel espace de travail' })).toBeVisible();
+  });
+
+  it('shows notifications longer or until closed, and confirmations only when wanted', async () => {
+    const { settings } = mockNativeRuntime();
+    const { user } = renderApp('/settings');
+    await screen.findByRole('heading', { level: 1, name: 'Général' });
+    const toasts = () => useToastStore.getState().toasts;
+
+    await user.click(screen.getByRole('radio', { name: /Jusqu’à leur fermeture/ }));
+    await waitFor(() => {
+      expect(settings.notificationDuration).toBe('until_closed');
+    });
+    // The confirmation of this very change already stays until it is closed.
+    await waitFor(() => {
+      expect(toasts().at(-1)).toMatchObject({ title: 'Réglage enregistré.', duration: Infinity });
+    });
+
+    await user.click(screen.getByRole('radio', { name: /Prolongée/ }));
+    await waitFor(() => {
+      expect(toasts().at(-1)?.duration).toBe(10_000);
+    });
+
+    useToastStore.setState({ toasts: [] });
+    await user.click(
+      screen.getByRole('checkbox', { name: 'Afficher les confirmations des actions réussies' }),
+    );
+    await waitFor(() => {
+      expect(settings.notificationConfirmations).toBe(false);
+    });
+    await user.click(screen.getByRole('radio', { name: /Standard/ }));
+    await waitFor(() => {
+      expect(settings.notificationDuration).toBe('standard');
+    });
+    expect(toasts()).toEqual([]);
+    // Errors, warnings and what is told nowhere else are always shown.
+    const { toast } = await import('@/stores/toasts');
+    toast.error('Échec');
+    toast.warning('Attention');
+    toast.success('Données gardées dans C:\\backups', { essential: true });
+    toast.success('Enregistré');
+    expect(toasts().map((item) => item.title)).toEqual([
+      'Échec',
+      'Attention',
+      'Données gardées dans C:\\backups',
+    ]);
+  });
+
+  it('enlarges the whole interface and reduces the animations at once', async () => {
+    const { settings } = mockNativeRuntime();
+    const { user } = renderApp('/settings/appearance');
+    await screen.findByRole('heading', { level: 1, name: 'Apparence' });
+    expect(screen.queryByText('Bientôt disponible')).not.toBeInTheDocument();
+    const root = document.documentElement;
+
+    await user.click(screen.getByRole('radio', { name: /Très grande/ }));
+    expect(root.style.fontSize).toBe('125%');
+    await waitFor(() => {
+      expect(settings.textSize).toBe('larger');
+    });
+    await user.click(screen.getByRole('radio', { name: /Toujours réduites/ }));
+    expect(root.dataset.motion).toBe('reduced');
+
+    await user.click(screen.getByRole('radio', { name: /Standard/ }));
+    await user.click(screen.getByRole('radio', { name: /Suivre le système/ }));
+    expect(root.style.fontSize).toBe('');
+    expect(root.dataset.motion).toBeUndefined();
+    await waitFor(() => {
+      expect([settings.textSize, settings.motion]).toEqual(['standard', 'system']);
+    });
+  });
+
+  it('puts the choice back when the core refuses it', async () => {
+    mockNativeRuntime({
+      settings_update: () => {
+        // The shape of the errors of the native core (a plain object, as Tauri sends it).
+        // eslint-disable-next-line @typescript-eslint/only-throw-error
+        throw { code: 'invalid_input', message: 'refused' };
+      },
+    });
+    const { user } = renderApp('/settings/appearance');
+    await screen.findByRole('heading', { level: 1, name: 'Apparence' });
+    await user.click(screen.getByRole('radio', { name: /Grande \(/ }));
+    await waitFor(() => {
+      expect(screen.getByRole('radio', { name: /Standard/ })).toBeChecked();
+    });
+    expect(document.documentElement.style.fontSize).toBe('');
+  });
+});

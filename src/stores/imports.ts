@@ -24,7 +24,7 @@ export interface ImportRun {
   cancelling: boolean;
 }
 
-/** Where imports go by default: the workspace (and folder) the user is looking at, if any. */
+/** Where imports go: the workspace (and folder) the user is looking at, or the default workspace. */
 export interface ImportContext {
   target: ImportTarget;
   /** Name shown on the drop overlay. */
@@ -36,8 +36,14 @@ interface ImportState {
   running: boolean;
   /** Incremented when an import ends, so that dependent work (PDF text extraction) starts again. */
   completed: number;
+  /** Where imports go: the context of the page shown, otherwise the default workspace, otherwise nowhere. */
   context: ImportContext;
+  /** Context of the page shown, when it names a workspace. */
+  pageContext: ImportContext | null;
+  /** The default workspace of the settings, if any (specification §15.1). */
+  defaultContext: ImportContext | null;
   setContext: (context: ImportContext | null) => void;
+  setDefaultContext: (context: ImportContext | null) => void;
   /** Starts an import; resolves with `null` when the user closes the file picker without choosing. */
   start: (source: ImportSource, target?: ImportTarget) => Promise<ImportSummary | null>;
   cancel: () => void;
@@ -62,8 +68,19 @@ export const useImportStore = create<ImportState>()((set, get) => ({
   running: false,
   completed: 0,
   context: NO_CONTEXT,
+  pageContext: null,
+  defaultContext: null,
   setContext: (context) => {
-    set({ context: context ?? NO_CONTEXT });
+    set((state) => ({
+      pageContext: context,
+      context: context ?? state.defaultContext ?? NO_CONTEXT,
+    }));
+  },
+  setDefaultContext: (context) => {
+    set((state) => ({
+      defaultContext: context,
+      context: state.pageContext ?? context ?? NO_CONTEXT,
+    }));
   },
   start: async (source, target) => {
     if (get().running) {

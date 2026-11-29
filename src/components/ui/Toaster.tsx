@@ -33,7 +33,7 @@ export function Toaster() {
                 close(item.id);
               }
             }}
-            className="flex w-full items-start gap-3 rounded-card border border-line bg-steel p-4 shadow-popover data-[state=closed]:animate-toast-out data-[state=open]:animate-toast-in data-[swipe=cancel]:translate-x-0 data-[swipe=end]:animate-toast-out data-[swipe=move]:translate-x-(--radix-toast-swipe-move-x)"
+            className="pointer-events-auto flex w-full items-start gap-3 rounded-card border border-line bg-steel p-4 shadow-popover data-[state=closed]:animate-toast-out data-[state=open]:animate-toast-in data-[swipe=cancel]:translate-x-0 data-[swipe=end]:animate-toast-out data-[swipe=move]:translate-x-(--radix-toast-swipe-move-x)"
           >
             <Icon size={20} className={cn('mt-px shrink-0', className)} />
             <div className="min-w-0 flex-1">
@@ -52,7 +52,8 @@ export function Toaster() {
           </ToastPrimitive.Root>
         );
       })}
-      <ToastPrimitive.Viewport className="fixed right-0 bottom-0 z-[60] flex w-96 max-w-full flex-col gap-2 p-6 outline-none" />
+      {/* The region lets clicks through to the page; only the notifications themselves take them. */}
+      <ToastPrimitive.Viewport className="pointer-events-none fixed right-0 bottom-0 z-[60] flex w-96 max-w-full flex-col gap-2 p-6 outline-none" />
     </ToastPrimitive.Provider>
   );
 }

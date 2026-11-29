@@ -34,6 +34,21 @@ Format inspiré de [Keep a Changelog](https://keepachangelog.com/fr/1.1.0/). Le 
 - Sauvegarde 2,7 fois plus rapide : la base y est compressée au niveau le plus rapide (mesuré : 1,8 s au lieu de
   4,8 s pour une base de 145 Mo).
 
+- Paramètres › Général complétés (spec §15.1), enregistrés par le cœur natif et appliqués aussitôt :
+  - **page affichée au démarrage** : Vue d'ensemble, Bibliothèque, Notes ou dernière page consultée ;
+  - **espace de travail par défaut** : les documents importés et les notes créées hors d'un espace y sont rangés
+    (seul un espace existant et non archivé est accepté ; un espace archivé ou supprimé depuis ne compte plus) ;
+  - **notifications** : durée d'affichage standard, prolongée ou jusqu'à leur fermeture, et confirmations des
+    actions réussies affichables ou non ; les erreurs, les avertissements et les informations qui ne figurent
+    nulle part ailleurs s'affichent toujours.
+- Paramètres › Apparence (spec §15.2), personnalisation limitée qui garde la charte : **taille du texte**
+  (100 %, 112,5 % ou 125 %, toute l'interface dans les mêmes proportions) et **animations** (comme le demande
+  Windows, ou toujours réduites). Les cartes « Réglages à venir » ont disparu : chaque réglage annoncé existe.
+- Aide : **guide d'utilisation** en neuf rubriques (premiers pas, bibliothèque, notes, recherche, moteur de
+  mémoire, graphe et chronologie, assistant IA, sauvegarde et export, vie privée), en français et en anglais.
+- Installateurs Windows vérifiés à chaque build : NSIS (pour l'utilisateur) et MSI (pour la machine) sont installés
+  en silence, lancés puis désinstallés ; le programme disparaît, les données de l'utilisateur restent.
+
 ### Sécurité — Phase 10
 
 - Une sauvegarde piégée ne peut plus remplir le disque : chaque élément est lu au plus jusqu'à sa taille déclarée,

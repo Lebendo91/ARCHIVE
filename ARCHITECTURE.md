@@ -118,7 +118,7 @@ archive/
 3. **Ajouts :** `src/i18n/` (français principal, architecture prête pour l'internationalisation),
    `assets/brand/`, `.github/workflows/` (développement 100 % cloud) et `CLAUDE.md` (continuité entre sessions).
 
-## 4. Frontend — *Implémenté (Phases 1 à 8)*
+## 4. Frontend — *Implémenté (Phases 1 à 10)*
 
 ### 4.1 Responsabilités
 
@@ -169,6 +169,16 @@ bouton mort).
   attente jusqu'à ce que les vues concernées soient rafraîchies : un dialogue ne se ferme jamais sur des données
   périmées.
 - Le cœur Rust est la source de vérité : aucun état métier n'est dupliqué dans les stores.
+- **Paramètres** (Phase 10, spec §15) : enregistrés par le cœur (`repo/settings.rs`, une valeur JSON par clé,
+  valeur par défaut si elle manque ou ne se lit pas), appliqués par `AppProviders` avant l'affichage qui les
+  montre : langue, taille du texte (taille de police de la racine : tout est en `rem`, donc toute l'interface
+  suit), animations réduites (`data-motion="reduced"` sur la racine, mêmes règles CSS que la préférence du
+  système) et préférences de notification (store des notifications). Une modification s'affiche tout de suite et
+  s'annule si le cœur la refuse ; les modifications s'exécutent dans l'ordre (des choix rapides au clavier
+  aboutissent au dernier). La page d'ouverture est placée dans l'adresse avant la création du routeur ; la
+  dernière page consultée est gardée dans le `localStorage` (commodité non critique, chemins de l'application
+  seulement). L'espace par défaut, validé par le cœur (existant et non archivé, sinon ignoré à la lecture), sert
+  de destination aux imports et aux notes créés hors d'un espace.
 
 ### 4.4 Design system
 
@@ -221,7 +231,7 @@ Règles qui en découlent :
 - Les textes anglais de la spec sont traduits dans l'interface (« Bonjour. Bienvenue dans ARCHIVE. »). Le
   traitement de la signature de marque est une décision ouverte (§16).
 
-## 5. Cœur natif Rust — *Implémenté (Phases 1 à 8)*
+## 5. Cœur natif Rust — *Implémenté (Phases 1 à 10)*
 
 - **Implémenté en Phase 1** : `app_info` (version, commit, profil de compilation, plateforme, version de
   Tauri, affichés dans Paramètres › À propos) et `log_frontend_event`. Ce dernier reçoit les diagnostics de
@@ -868,6 +878,9 @@ en **0,5 s**, base vide comme base de 2 000 documents. Mémoire résidente du pr
   **installé en silence, lancé puis désinstallé** : NSIS pour l'utilisateur courant (sans droits
   d'administrateur), MSI pour la machine ; l'application installée doit démarrer, le programme doit disparaître
   à la désinstallation, et le dossier de données (avec un fichier de l'utilisateur) doit rester intact.
+  Le dossier d'installation du MSI est lu dans le journal de Windows Installer (`INSTALLDIR`) : les
+  installateurs de Tauri reprennent le dossier d'une installation précédente enregistré dans le registre, que la
+  désinstallation de NSIS conserve (vérifié : le MSI s'installe alors dans `%LOCALAPPDATA%\ARCHIVE`).
   Installateurs et capture sont téléchargeables en artefacts. Métadonnées : éditeur, copyright, catégorie,
   descriptions, icônes ; NSIS en français et en anglais, WiX en `fr-FR`. La signature de code attend un
   certificat (action du porteur du projet) ; aucune publication automatique n'est faite.
@@ -898,6 +911,19 @@ Phase 1  Fondation : shell, design system, i18n, routage, CI
 | Signature de marque en interface française | garder « Everything you know. Nothing forgotten. » ou traduire (« Tout ce que vous savez. Rien d'oublié. ») | garder l'anglais comme signature, traduire le texte explicatif | Phase 1, **validation du porteur** |
 | Signature de code Windows | certificat OV/EV, service de signature cloud, ou aucune (avertissement SmartScreen) | à arbitrer selon la diffusion visée | Phase 10, **décision du porteur** |
 | Passage à TypeScript 7 | dès que `typescript-eslint` le supporte | réévaluer à chaque phase | continu |
+
+### Décisions prises en Phase 10
+
+| Décision | Justification |
+|---|---|
+| Sauvegarde = ZIP ouvert (manifeste, instantané `VACUUM INTO`, copies, SHA-256), restauration appliquée au démarrage avant l'ouverture de la base | Lisible et vérifiable sans ARCHIVE ; aucun fichier ouvert ni verrou Windows pendant le remplacement ; détails en §7.1 |
+| Données remplacées par une restauration et fichiers orphelins mis de côté, jamais supprimés | Spec : ne jamais supprimer silencieusement des données de l'utilisateur |
+| Contrôle d'intégrité sur une connexion neuve | Le contrôle FTS5 d'une connexion de lecture ancienne signalait à tort un index endommagé (§7.2) |
+| Taille du texte par la taille de police de la racine (100, 112,5 ou 125 %) | Spec §15.2 : « personnalisation limitée sans briser la charte » ; tout est en `rem`, donc les proportions, les couleurs et la typographie restent celles du design system. Vérifié à 125 % à la taille minimale de la fenêtre (audit visuel) |
+| Pas de thème clair ni de couleur d'accent au choix dans cette version | Spec §15.2 : Dark Obsidian est le thème initial, les autres thèmes sont « futurs » ; changer l'accent toucherait la charte (Archive Amber est l'accent de marque) |
+| Espace par défaut : destination des contenus créés hors d'un espace | Comme le « carnet par défaut » des outils de notes ; un espace archivé ou supprimé est ignoré (à la lecture par le cœur et par l'interface) plutôt que de bloquer un import |
+| Confirmations masquables, jamais les erreurs ni les avertissements ; notifications « essentielles » toujours montrées | Une confirmation répète ce que l'écran montre déjà ; la notification de restauration et le dossier des fichiers mis de côté ne figurent nulle part ailleurs |
+| Notifications « jusqu'à leur fermeture » | WCAG 2.2.1 (délais réglables) : un message qui disparaît seul doit pouvoir rester |
 
 ### Décisions prises en Phase 9
 

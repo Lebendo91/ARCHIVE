@@ -1460,7 +1460,7 @@ export const fr = {
       about: 'À propos',
     },
     currentTitle: 'Configuration actuelle',
-    upcomingTitle: 'Réglages à venir',
+    saved: 'Réglage enregistré.',
     general: {
       description: 'Préférences générales de l’application.',
       languageTitle: 'Langue de l’interface',
@@ -1471,21 +1471,76 @@ export const fr = {
         en: 'English',
       },
       languageSaved: 'Langue de l’interface mise à jour.',
-      upcoming: [
-        'Comportement au démarrage',
-        'Espace de travail par défaut',
-        'Préférences de notification',
-      ],
+      startup: {
+        title: 'Au démarrage',
+        description: 'La page qu’ARCHIVE affiche à son ouverture.',
+        pages: {
+          overview: {
+            label: 'Vue d’ensemble',
+            description: 'L’état de votre base de connaissances.',
+          },
+          library: { label: 'Bibliothèque', description: 'Vos documents.' },
+          notes: { label: 'Notes', description: 'Vos notes.' },
+          last_page: {
+            label: 'Dernière page consultée',
+            description: 'Reprend là où vous vous étiez arrêté.',
+          },
+        },
+      },
+      defaultWorkspace: {
+        title: 'Espace de travail par défaut',
+        description:
+          'Les documents importés et les notes créées en dehors d’un espace de travail y sont rangés. Un espace archivé ou supprimé ne compte plus.',
+        none: 'Aucun\u00a0: hors de tout espace de travail',
+        empty: 'Aucun espace de travail actif pour le moment.',
+        create: 'Créer un espace de travail',
+      },
+      notifications: {
+        title: 'Notifications',
+        description: 'Les notifications confirment vos actions et signalent les problèmes.',
+        durationLabel: 'Durée d’affichage',
+        durations: {
+          standard: {
+            label: 'Standard',
+            description: 'De 5 à 10\u00a0secondes selon leur importance.',
+          },
+          long: { label: 'Prolongée', description: 'Deux fois plus longtemps.' },
+          until_closed: {
+            label: 'Jusqu’à leur fermeture',
+            description: 'Elles restent affichées tant que vous ne les fermez pas.',
+          },
+        },
+        confirmations: 'Afficher les confirmations des actions réussies',
+        confirmationsDescription:
+          'Les erreurs, les avertissements et les informations importantes s’affichent toujours.',
+      },
     },
     appearance: {
       description: 'Thème et confort visuel.',
       current: {
         theme: 'Thème',
         themeValue: 'Obsidian (sombre)',
-        motion: 'Animations',
-        motionValue: 'Réduites automatiquement si le système le demande',
       },
-      upcoming: ['Thèmes clair et système', 'Personnalisation limitée de l’accent'],
+      textSize: {
+        title: 'Taille du texte',
+        description: 'Agrandit le texte et toute l’interface dans les mêmes proportions.',
+        sizes: {
+          standard: 'Standard (100\u00a0%)',
+          large: 'Grande (112,5\u00a0%)',
+          larger: 'Très grande (125\u00a0%)',
+        },
+      },
+      motion: {
+        title: 'Animations',
+        description: 'Les transitions de l’interface restent brèves et discrètes.',
+        choices: {
+          system: { label: 'Suivre le système', description: 'Réduites si Windows le demande.' },
+          reduced: {
+            label: 'Toujours réduites',
+            description: 'Transitions et animations quasi instantanées.',
+          },
+        },
+      },
     },
     storage: {
       backup: {
@@ -1785,13 +1840,87 @@ export const fr = {
     documentationLink: 'Aide et raccourcis clavier',
   },
   help: {
-    intro: 'Raccourcis clavier et informations utiles pour prendre ARCHIVE en main.',
+    guide: {
+      title: 'Guide d’utilisation',
+      description:
+        'L’essentiel de chaque module, en quelques lignes. Ouvrez une rubrique pour la lire.',
+      topics: {
+        start: {
+          title: 'Premiers pas',
+          paragraphs: [
+            'Créez un espace de travail par contexte (études, travail, projet…) avec «\u00a0Nouvel espace\u00a0» ou Ctrl+Maj+N. Rien n’y oblige\u00a0: un document ou une note peut rester hors de tout espace.',
+            'Importez vos fichiers avec Ctrl+O ou en les glissant sur la fenêtre. ARCHIVE en garde une copie dans son propre dossier\u00a0: vos fichiers d’origine ne sont jamais déplacés ni modifiés.',
+            'Écrivez une note avec Ctrl+N\u00a0: elle s’enregistre automatiquement pendant que vous écrivez.',
+            'Paramètres › Général choisit la page affichée à l’ouverture, l’espace où vont les nouveaux documents et notes, et la durée des notifications\u00a0; Paramètres › Apparence agrandit le texte ou réduit les animations.',
+          ],
+        },
+        library: {
+          title: 'Bibliothèque et documents',
+          paragraphs: [
+            'Formats pris en charge\u00a0: PDF, DOCX, TXT, Markdown, CSV, JSON, PNG, JPEG et WebP, jusqu’à 512\u00a0Mo par fichier. Un fichier déjà présent (même contenu) est signalé comme doublon au lieu d’être importé deux fois.',
+            'Un document s’ouvre dans ARCHIVE (aperçu, texte extrait, informations) ou dans l’application de Windows. Rangez-le dans un espace et un dossier, ajoutez des étiquettes, marquez-le comme favori.',
+            'Supprimer un document le met à la corbeille, d’où il peut être restauré\u00a0; seule la suppression définitive l’efface, après confirmation.',
+          ],
+        },
+        notes: {
+          title: 'Notes',
+          paragraphs: [
+            'L’éditeur met en forme titres, listes, listes de tâches, tableaux, citations et blocs de code, depuis sa barre d’outils ou au clavier.',
+            '«\u00a0Lien vers une note ou un document…\u00a0» relie la note à un autre élément\u00a0; chaque élément montre les notes qui le citent.',
+            'Une note s’importe et s’exporte en Markdown, pour passer d’un outil à l’autre sans rien perdre.',
+          ],
+        },
+        search: {
+          title: 'Recherche',
+          paragraphs: [
+            'Ctrl+K ouvre la recherche depuis n’importe quelle page. Elle porte sur les titres, le texte des documents (page par page pour un PDF), les notes, les étiquettes et les espaces.',
+            'Une expression entre guillemets est cherchée telle quelle\u00a0; un mot précédé d’un tiret est exclu. Des dates comme «\u00a0aujourd’hui\u00a0», «\u00a0ce mois-ci\u00a0» ou «\u00a0la semaine dernière\u00a0» sont reconnues.',
+            'La page de résultats filtre par type, espace, étiquette et période\u00a0; l’historique de vos recherches peut être effacé.',
+          ],
+        },
+        memory: {
+          title: 'Moteur de mémoire et relations',
+          paragraphs: [
+            'En arrière-plan, sans IA et sans rien envoyer, ARCHIVE analyse chaque document et chaque note\u00a0: langue, termes caractéristiques et relations possibles avec d’autres éléments.',
+            'Une relation suggérée n’est jamais appliquée seule\u00a0: acceptez-la, changez son type ou rejetez-la, depuis l’élément ou depuis le graphe. Paramètres › Stockage montre l’avancement du traitement.',
+          ],
+        },
+        graph: {
+          title: 'Graphe et chronologie',
+          paragraphs: [
+            'Le graphe dessine les liens écrits dans vos notes et les relations acceptées\u00a0; les suggestions, les espaces, les étiquettes et les concepts s’affichent à la demande, depuis les filtres.',
+            'La chronologie retrace ce qui s’est passé (imports, notes, relations…), filtrable par type, espace et période. L’effacer ne touche à aucun document ni à aucune note.',
+          ],
+        },
+        assistant: {
+          title: 'Assistant IA (facultatif)',
+          paragraphs: [
+            'L’assistant répond à partir de ce que vous choisissez de partager\u00a0: des documents, des notes, un espace, ou rien. Avant l’envoi, ARCHIVE montre exactement les passages qui partiront.',
+            'Il faut une clé API d’Anthropic, d’OpenAI ou de Google (Paramètres › Intelligence artificielle). La clé est rangée dans le Gestionnaire d’identifiants de Windows, jamais dans la base, les sauvegardes ou les journaux.',
+            'Ce qui vient de vos documents porte une citation vérifiée qui ouvre le passage d’origine\u00a0; ce qui vient des connaissances générales du modèle est signalé comme tel.',
+          ],
+        },
+        backups: {
+          title: 'Sauvegarde, restauration et export',
+          paragraphs: [
+            'Paramètres › Stockage › Sauvegardes crée un fichier ZIP complet (base et documents) à l’endroit de votre choix, par exemple sur un disque externe. Faites-en régulièrement.',
+            'Une restauration se fait après vérification et confirmation\u00a0: ARCHIVE redémarre, applique la sauvegarde et garde les données remplacées dans son dossier des sauvegardes.',
+            'L’export produit un dossier lisible sans ARCHIVE\u00a0: fichiers d’origine, notes en Markdown, tableaux CSV et un fichier JSON complet. Le contrôle d’intégrité vérifie la base, les fichiers et l’index, et propose des réparations sûres.',
+          ],
+        },
+        privacy: {
+          title: 'Vos données et votre vie privée',
+          paragraphs: [
+            'Tout reste sur cet ordinateur, dans le dossier de données d’ARCHIVE (Paramètres › Stockage › Emplacements l’ouvre). Aucun compte, aucune synchronisation, aucune télémétrie.',
+            'Rien n’est envoyé sur Internet sans action de votre part\u00a0: seul l’assistant IA contacte le fournisseur choisi, quand vous posez une question ou testez la connexion.',
+            'Désinstaller ARCHIVE ne supprime jamais vos données. Pour tout effacer, faites d’abord une sauvegarde, puis supprimez ce dossier vous-même.',
+          ],
+        },
+      },
+    },
+    intro: 'Le guide d’utilisation, les raccourcis clavier et les informations sur ARCHIVE.',
     shortcutsTitle: 'Raccourcis clavier',
-    shortcutsDescription:
-      'Les raccourcis marqués «\u00a0Bientôt disponible\u00a0» s’activeront avec les modules correspondants.',
-    guideTitle: 'Guide d’utilisation',
-    guideDescription:
-      'Le guide détaillé (import, notes, recherche, sauvegarde) sera intégré ici au fil des modules.',
+    shortcutsDescription: 'Les raccourcis d’ARCHIVE, utilisables depuis n’importe quelle page.',
     aboutTitle: 'À propos',
     aboutDescription: 'Version, informations de build et crédits.',
     aboutLink: 'Ouvrir «\u00a0À propos d’ARCHIVE\u00a0»',

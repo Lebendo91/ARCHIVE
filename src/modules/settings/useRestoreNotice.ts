@@ -23,7 +23,8 @@ export function useRestoreNotice(): void {
     }
     told = key;
     const date = formatDateTime(new Date(restore.backupCreatedAt), locale);
-    const options = { duration: NOTICE_DURATION };
+    // What became of the data replaced is told nowhere else: shown even without confirmations.
+    const options = { duration: NOTICE_DURATION, essential: true };
     if (restore.applied) {
       toast.success(
         t('settings.storage.backup.restored', { date, folder: restore.keptIn ?? '' }),

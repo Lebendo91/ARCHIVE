@@ -836,6 +836,68 @@ test.describe('@visual screenshots', () => {
       await page.screenshot({ path: `visual-audit/${size}/phase10-integrity.png` });
     });
 
+    test(`settings at ${size}`, async ({ page }) => {
+      // Tall enough for the whole page: the content scrolls inside the window, not the document.
+      await page.setViewportSize({ width: viewport.width, height: 1500 });
+      await seedCore(page, libraryState().state);
+      const shot = async (name: string) => {
+        // The confirmations would hide part of the page: closed one by one (each closes the next one up).
+        const closeButtons = page.getByRole('button', { name: 'Fermer la notification' });
+        while ((await closeButtons.count()) > 0) {
+          await closeButtons
+            .first()
+            .click({ timeout: 2_000 })
+            .catch(() => undefined);
+        }
+        await expect(closeButtons).toHaveCount(0);
+        await waitForFonts(page);
+        await page.mouse.move(0, 1499);
+        await page.screenshot({ path: `visual-audit/${size}/phase10-settings-${name}.png` });
+      };
+      await page.goto('/#/settings');
+      await page.getByRole('radio', { name: /Dernière page consultée/ }).check();
+      await page.getByRole('radio', { name: /Prolongée/ }).check();
+      await page
+        .getByRole('combobox', { name: 'Espace de travail par défaut' })
+        .selectOption({ label: 'Électronique' });
+      await expect(page.getByRole('radio', { name: /Prolongée/ })).toBeChecked();
+      await shot('general');
+      await page.goto('/#/settings/appearance');
+      await expect(page.getByRole('heading', { level: 1, name: 'Apparence' })).toBeVisible();
+      await shot('appearance');
+    });
+
+    test(`larger text at ${size}`, async ({ page }) => {
+      await page.setViewportSize(viewport);
+      // The largest text size: the whole interface grows by a quarter (Settings › Appearance).
+      await page.addInitScript(() => {
+        sessionStorage.setItem(
+          'archive-e2e-settings',
+          JSON.stringify({ language: 'fr', textSize: 'larger' }),
+        );
+      });
+      await seedCore(page, libraryState().state);
+      const shot = async (name: string) => {
+        await expect(page.locator('html')).toHaveCSS('font-size', '20px');
+        await waitForFonts(page);
+        await page.mouse.move(0, viewport.height - 1);
+        await page.screenshot({ path: `visual-audit/${size}/phase10-larger-${name}.png` });
+      };
+      await page.goto('/');
+      await expect(page.getByRole('heading', { level: 1 })).toHaveText('Vue d’ensemble');
+      await shot('overview');
+      await page.goto('/#/library');
+      await expect(page.getByRole('status').filter({ hasText: '7 documents' })).toBeVisible();
+      await shot('library');
+      await page.getByRole('link', { name: 'Fiche technique NE555' }).first().click();
+      await expect(page.getByRole('img', { name: /Page 1 sur 2/ })).toBeVisible();
+      await expect(page.getByText('Chargement du PDF…')).toHaveCount(0);
+      await shot('document');
+      await page.goto('/#/settings');
+      await expect(page.getByRole('heading', { level: 1, name: 'Général' })).toBeVisible();
+      await shot('settings');
+    });
+
     test(`first run at ${size}`, async ({ page }) => {
       await page.setViewportSize(viewport);
       await page.goto('/');

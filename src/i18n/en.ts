@@ -1429,7 +1429,7 @@ export const en: Dictionary = {
       about: 'About',
     },
     currentTitle: 'Current configuration',
-    upcomingTitle: 'Upcoming settings',
+    saved: 'Setting saved.',
     general: {
       description: 'General application preferences.',
       languageTitle: 'Interface language',
@@ -1439,17 +1439,66 @@ export const en: Dictionary = {
         en: 'English',
       },
       languageSaved: 'Interface language updated.',
-      upcoming: ['Startup behavior', 'Default workspace', 'Notification preferences'],
+      startup: {
+        title: 'At startup',
+        description: 'The page ARCHIVE shows when it opens.',
+        pages: {
+          overview: { label: 'Overview', description: 'The state of your knowledge base.' },
+          library: { label: 'Library', description: 'Your documents.' },
+          notes: { label: 'Notes', description: 'Your notes.' },
+          last_page: { label: 'Last page viewed', description: 'Picks up where you left off.' },
+        },
+      },
+      defaultWorkspace: {
+        title: 'Default workspace',
+        description:
+          'Documents imported and notes created outside a workspace go there. An archived or deleted workspace no longer counts.',
+        none: 'None: outside any workspace',
+        empty: 'No active workspace yet.',
+        create: 'Create a workspace',
+      },
+      notifications: {
+        title: 'Notifications',
+        description: 'Notifications confirm your actions and report problems.',
+        durationLabel: 'Display time',
+        durations: {
+          standard: { label: 'Standard', description: '5 to 10 seconds depending on importance.' },
+          long: { label: 'Longer', description: 'Twice as long.' },
+          until_closed: {
+            label: 'Until closed',
+            description: 'They stay on screen until you close them.',
+          },
+        },
+        confirmations: 'Show confirmations of completed actions',
+        confirmationsDescription: 'Errors, warnings and important information are always shown.',
+      },
     },
     appearance: {
       description: 'Theme and visual comfort.',
       current: {
         theme: 'Theme',
         themeValue: 'Obsidian (dark)',
-        motion: 'Animations',
-        motionValue: 'Reduced automatically when the system asks for it',
       },
-      upcoming: ['Light and system themes', 'Limited accent customization'],
+      textSize: {
+        title: 'Text size',
+        description: 'Enlarges the text and the whole interface in the same proportions.',
+        sizes: {
+          standard: 'Standard (100%)',
+          large: 'Large (112.5%)',
+          larger: 'Larger (125%)',
+        },
+      },
+      motion: {
+        title: 'Animations',
+        description: 'The transitions of the interface stay brief and discreet.',
+        choices: {
+          system: { label: 'Follow the system', description: 'Reduced when Windows asks for it.' },
+          reduced: {
+            label: 'Always reduced',
+            description: 'Near-instant transitions and animations.',
+          },
+        },
+      },
     },
     storage: {
       backup: {
@@ -1742,13 +1791,86 @@ export const en: Dictionary = {
     documentationLink: 'Help and keyboard shortcuts',
   },
   help: {
-    intro: 'Keyboard shortcuts and useful information to get started with ARCHIVE.',
+    guide: {
+      title: 'User guide',
+      description: 'The essentials of each module, in a few lines. Open a topic to read it.',
+      topics: {
+        start: {
+          title: 'Getting started',
+          paragraphs: [
+            'Create a workspace for each context (studies, work, a project…) with “New workspace” or Ctrl+Shift+N. Nothing requires it: a document or a note can stay outside any workspace.',
+            'Import your files with Ctrl+O or by dropping them on the window. ARCHIVE keeps a copy in its own folder: your original files are never moved or changed.',
+            'Write a note with Ctrl+N: it is saved automatically as you type.',
+            'Settings › General chooses the page shown at startup, the workspace new documents and notes go to, and how long notifications stay; Settings › Appearance enlarges the text or reduces the animations.',
+          ],
+        },
+        library: {
+          title: 'Library and documents',
+          paragraphs: [
+            'Supported formats: PDF, DOCX, TXT, Markdown, CSV, JSON, PNG, JPEG and WebP, up to 512 MB per file. A file already present (same content) is reported as a duplicate instead of being imported twice.',
+            'A document opens in ARCHIVE (preview, extracted text, information) or in the Windows application. File it in a workspace and a folder, add tags, mark it as a favorite.',
+            'Deleting a document moves it to the trash, from which it can be restored; only a permanent deletion erases it, after a confirmation.',
+          ],
+        },
+        notes: {
+          title: 'Notes',
+          paragraphs: [
+            'The editor formats headings, lists, task lists, tables, quotes and code blocks, from its toolbar or with the keyboard.',
+            '“Link to a note or a document…” links the note to another item; each item shows the notes that mention it.',
+            'A note can be imported and exported as Markdown, to move between tools without losing anything.',
+          ],
+        },
+        search: {
+          title: 'Search',
+          paragraphs: [
+            'Ctrl+K opens the search from any page. It covers titles, the text of documents (page by page for a PDF), notes, tags and workspaces.',
+            'A phrase in quotes is searched as it is; a word preceded by a hyphen is excluded. Dates such as “today”, “this month” or “last week” are understood.',
+            'The results page filters by type, workspace, tag and period; the history of your searches can be cleared.',
+          ],
+        },
+        memory: {
+          title: 'Memory engine and relationships',
+          paragraphs: [
+            'In the background, without AI and without sending anything, ARCHIVE analyzes each document and note: language, characteristic terms and possible relationships with other items.',
+            'A suggested relationship is never applied on its own: accept it, change its type or reject it, from the item or from the graph. Settings › Storage shows how the processing is going.',
+          ],
+        },
+        graph: {
+          title: 'Graph and timeline',
+          paragraphs: [
+            'The graph draws the links written in your notes and the accepted relationships; suggestions, workspaces, tags and concepts are shown on request, from the filters.',
+            'The timeline retraces what happened (imports, notes, relationships…), filtered by type, workspace and period. Clearing it touches no document and no note.',
+          ],
+        },
+        assistant: {
+          title: 'AI assistant (optional)',
+          paragraphs: [
+            'The assistant answers from what you choose to share: documents, notes, a workspace, or nothing. Before anything is sent, ARCHIVE shows exactly the passages that will leave.',
+            'It needs an API key from Anthropic, OpenAI or Google (Settings › Artificial intelligence). The key is kept in the Windows Credential Manager, never in the database, the backups or the logs.',
+            'What comes from your documents carries a verified citation that opens the original passage; what comes from the model’s general knowledge is marked as such.',
+          ],
+        },
+        backups: {
+          title: 'Backup, restore and export',
+          paragraphs: [
+            'Settings › Storage › Backups creates a complete ZIP file (database and documents) wherever you choose, for example on an external drive. Make one regularly.',
+            'A restoration happens after a verification and a confirmation: ARCHIVE restarts, applies the backup and keeps the replaced data in its backups folder.',
+            'The export writes a folder readable without ARCHIVE: original files, notes in Markdown, CSV tables and a complete JSON file. The integrity check verifies the database, the files and the index, and offers safe repairs.',
+          ],
+        },
+        privacy: {
+          title: 'Your data and your privacy',
+          paragraphs: [
+            'Everything stays on this computer, in ARCHIVE’s data folder (Settings › Storage › Locations opens it). No account, no synchronization, no telemetry.',
+            'Nothing is sent over the Internet without an action of yours: only the AI assistant contacts the chosen provider, when you ask a question or test the connection.',
+            'Uninstalling ARCHIVE never deletes your data. To erase everything, make a backup first, then delete that folder yourself.',
+          ],
+        },
+      },
+    },
+    intro: 'The user guide, the keyboard shortcuts and information about ARCHIVE.',
     shortcutsTitle: 'Keyboard shortcuts',
-    shortcutsDescription:
-      'Shortcuts marked “Coming soon” will become active with their corresponding modules.',
-    guideTitle: 'User guide',
-    guideDescription:
-      'The detailed guide (import, notes, search, backup) will be added here as modules are delivered.',
+    shortcutsDescription: 'ARCHIVE’s shortcuts, usable from any page.',
     aboutTitle: 'About',
     aboutDescription: 'Version, build information and credits.',
     aboutLink: 'Open “About ARCHIVE”',

@@ -9,6 +9,7 @@ import { AppProviders } from '@/app/AppProviders';
 import { appRoutes } from '@/app/router/routes';
 import { createQueryClient } from '@/services/queries';
 import type { CommandName } from '@/services/tauri';
+import { DEFAULT_SETTINGS } from '@/services/settings';
 import type { AppSettings } from '@/types/bindings/AppSettings';
 import type { AppStatus } from '@/types/bindings/AppStatus';
 import type { StorageOverview } from '@/types/bindings/StorageOverview';
@@ -81,11 +82,7 @@ export function mockNativeRuntime(
   overrides: Partial<Record<CommandName, Handler>> = {},
   { core: seed = null }: { core?: Partial<CoreDoubleState> | null } = {},
 ) {
-  const settings: AppSettings = {
-    language: 'fr',
-    assistantContext: 'standard',
-    assistantHistory: true,
-  };
+  const settings: AppSettings = { ...DEFAULT_SETTINGS };
   const calls: { command: string; args: Record<string, unknown> | undefined }[] = [];
   const core = createCoreDouble(seed);
   const handlers = {

@@ -913,11 +913,11 @@ Les résultats complets sont dans [docs/ENVIRONMENT_AUDIT.md](docs/ENVIRONMENT_A
 
 ## ▶ Action suivante exacte
 
-**Phase 10** (spec §16 et §21), branche `phase/10-finalisation`. Tâches 10.1 à 10.6 terminées (détail
-ci-dessous). Prochaine tâche : **10.7** (packaging Windows : installateurs NSIS et MSI construits par la CI
-`windows-latest`, métadonnées complètes — éditeur, droits d'auteur, description, version, icônes —, vérification
-de l'installation et de la désinstallation, sans toucher aux données de l'utilisateur ; l'identifiant
-d'application `io.github.lebendo91.archive` reste soumis à la validation du porteur du projet).
+**Phase 10** (spec §16 et §21), branche `phase/10-finalisation`. Tâches 10.1 à 10.7 terminées (détail
+ci-dessous). En cours : **10.8**. Reste : validation native des réglages (`scripts/validate-native-settings.py`,
+binaire de production), nouvelle validation native de la Phase 10 (redémarrage réel par la restauration), audit
+visuel complet relu, tableau de validation de la Phase 10 (spec §21), CI au vert, pull request vers `main` et
+fusion.
 
 | # | Tâche | État |
 |---|---|---|
@@ -927,8 +927,57 @@ d'application `io.github.lebendo91.archive` reste soumis à la validation du por
 | 10.4 | Validation des données et reprise après erreur : contrôle d'intégrité étendu, réparation guidée de l'index, messages clairs | ✅ |
 | 10.5 | Revue de sécurité (capabilities, CSP, entrées des commandes, chemins, journal, secrets) et corrections | ✅ |
 | 10.6 | Performances et mémoire : mesures sur corpus généré, optimisations mesurées | ✅ |
-| 10.7 | Packaging Windows : installateurs MSI et NSIS, métadonnées, icônes, identifiant d'application (validation du porteur) | ▶ |
-| 10.8 | Audit visuel final, documentation utilisateur, validation (spec §21), CI, fusion | |
+| 10.7 | Packaging Windows : installateurs MSI et NSIS, métadonnées, icônes, identifiant d'application (validation du porteur) | ✅ |
+| 10.8 | Audit visuel final, paramètres §15, documentation utilisateur, validation (spec §21), CI, fusion | ▶ |
+
+### 10.8 — Audit final, paramètres, documentation (en cours)
+
+- **Paramètres requis par la spec §15.1 et §15.2**, jusque-là listés en « Réglages à venir » :
+  - Général : page affichée au démarrage (Vue d'ensemble, Bibliothèque, Notes, dernière page consultée), espace de
+    travail par défaut (destination des imports et des notes créés hors d'un espace ; seul un espace existant et
+    non archivé est accepté par le cœur, un espace archivé ou supprimé depuis est ignoré à la lecture), notifications
+    (durée standard, prolongée ou jusqu'à leur fermeture ; confirmations affichables ou non, jamais les erreurs ni
+    les avertissements ni les informations « essentielles »).
+  - Apparence : taille du texte (100, 112,5 ou 125 %, toute l'interface en proportion), animations (système ou
+    toujours réduites). Pas de thème clair ni d'accent au choix : la spec les classe en thèmes « futurs » et l'accent
+    est la marque (ARCHITECTURE, décisions de la Phase 10).
+  - Cœur : six réglages de plus dans `repo/settings.rs` (un champ `null` efface l'espace par défaut, un champ
+    absent le laisse). Interface : cartes de choix partagées, modifications affichées aussitôt, annulées si le cœur
+    refuse, exécutées dans l'ordre.
+- **Défauts trouvés par les tests et corrigés** :
+  - la confirmation d'un réglage partait avant que la nouvelle préférence de notification soit appliquée
+    (TanStack notifie l'interface au tour suivant) : les préférences enregistrées sont appliquées juste avant ;
+  - pour la même raison, un bouton radio revenait un instant à l'ancien choix après le clic (le test de bout en bout
+    échouait par intermittence) : le contrôle montre le choix aussitôt, jusqu'à la fin de l'enregistrement ;
+  - les parties vides de la zone des notifications (marges, intervalles) prenaient les clics destinés à la page
+    en dessous : seules les notifications elles-mêmes les reçoivent désormais.
+- Rust aligné sur la dernière version stable (1.100.1, celle de la CI).
+- **Guide d'utilisation** : dans l'application (page Aide, neuf rubriques repliables, fr et en) et
+  `USER_GUIDE.md` (spec §24 : import, notes, recherche, espaces, assistant IA, sauvegarde, restauration, et aussi
+  export, intégrité, paramètres, vie privée, raccourcis, dépannage). README mis à jour pour la version finale.
+- Audit visuel : scénarios « paramètres » et « texte agrandi » (125 % à la taille minimale de la fenêtre :
+  la mise en page tient, les textes longs sont tronqués proprement), relus aux trois tailles.
+
+### 10.7 — Packaging Windows (terminée le 2026-11-28)
+
+- Métadonnées des installateurs : éditeur, copyright, catégorie, descriptions courte et longue, icônes ; NSIS
+  pour l'utilisateur courant (sans droits d'administrateur), en français et en anglais ; MSI en `fr-FR`.
+- Build Windows (`windows-build.yml`) : chaque installateur est **installé en silence, lancé, puis désinstallé**.
+  L'application installée doit rester active, le programme doit disparaître, et le dossier de données doit rester
+  intact, avec un fichier témoin de l'utilisateur.
+- **Défaut du script trouvé par la CI** (run 46197380930) : le MSI s'installait bien, mais pas sous Program Files.
+  Les installateurs de Tauri reprennent le dossier d'une installation précédente, inscrit dans le registre, et la
+  désinstallation de NSIS le conserve. Le script lit désormais le dossier réellement choisi (`INSTALLDIR`) dans le
+  journal de Windows Installer, et publie ce journal en cas d'échec. L'application n'était pas en cause.
+- README : installation depuis les artefacts de la CI, avertissement SmartScreen d'un build non signé,
+  désinstallation qui garde les données.
+- Restent à décider par le porteur du projet (actions en attente 3 à 5) : certificat de signature de code,
+  licence, version de la première diffusion et page d'accueil.
+
+| Preuve | Résultat |
+|---|---|
+| Build Windows (run 46198502402, commit `85c8afa`) | ✅ NSIS : installé, démarré, désinstallé, données intactes. MSI : installé (dans `%LOCALAPPDATA%\ARCHIVE`, dossier repris de l'installation NSIS), démarré, désinstallé, données intactes. Coffre d'identifiants réel de Windows testé |
+| CI Linux (run 46198502405) | ✅ |
 
 ### 10.6 — Performances et mémoire (terminée le 2026-11-28)
 

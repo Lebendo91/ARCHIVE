@@ -200,3 +200,62 @@ test.describe('Integrity', () => {
     await expectNoViolations(page, 'integrity sound');
   });
 });
+
+test.describe('Settings', () => {
+  test('opens after a restart on the chosen page, with the chosen text size, animations and workspace', async ({
+    page,
+  }) => {
+    const base = knowledgeBase();
+    const electronicsId = base.workspaces[0]?.workspace.id;
+    await seedCore(page, base);
+    await page.goto('/#/settings');
+    await expect(page.getByRole('heading', { level: 1, name: 'Général' })).toBeVisible();
+    await expectNoViolations(page, 'general settings');
+    await page.getByRole('radio', { name: /Bibliothèque/ }).check();
+    await page
+      .getByRole('combobox', { name: 'Espace de travail par défaut' })
+      .selectOption({ label: 'Électronique' });
+    // The confirmations of these choices go away by themselves, as a user would see them do.
+    const closeButtons = page.getByRole('button', { name: 'Fermer la notification' });
+    const closeNotification = async () => {
+      await closeButtons.click();
+      await expect(closeButtons).toHaveCount(0);
+    };
+    await expect(closeButtons).toHaveCount(0, { timeout: 10_000 });
+    await page.getByRole('radio', { name: /Jusqu’à leur fermeture/ }).check();
+    await expect(page.getByRole('radio', { name: /Jusqu’à leur fermeture/ })).toBeChecked();
+    // From now on they stay until they are closed.
+    await page.waitForTimeout(6_000);
+    await expect(closeButtons).toHaveCount(1);
+    await closeNotification();
+
+    await page.getByRole('link', { name: 'Apparence' }).click();
+    await page.getByRole('radio', { name: /Grande \(/ }).check();
+    await closeNotification();
+    await page.getByRole('radio', { name: /Toujours réduites/ }).check();
+    await closeNotification();
+    await expect(page.locator('html')).toHaveCSS('font-size', '18px');
+    await expectNoViolations(page, 'appearance settings');
+
+    // A restart: the address names no page. The settings come back from the core.
+    await page.goto('/');
+    await expect(page.getByRole('heading', { level: 1, name: 'Bibliothèque' })).toBeVisible();
+    await expect(page).toHaveURL(/#\/library$/);
+    await expect(page.locator('html')).toHaveCSS('font-size', '18px');
+    // Animations reduced: a transition of 150 ms is now near instant.
+    const transition = await page
+      .getByRole('link', { name: 'Notes' })
+      .first()
+      .evaluate((element) => getComputedStyle(element).transitionDuration);
+    expect(Number.parseFloat(transition)).toBeLessThan(0.001);
+    await expectNoViolations(page, 'library with larger text');
+
+    // A note created outside any workspace goes to the default workspace.
+    await page.getByRole('link', { name: 'Notes' }).first().click();
+    await page.getByRole('main').getByRole('button', { name: 'Nouvelle note' }).first().click();
+    await expect(page).toHaveURL(/#\/notes\/[^/]+$/);
+    const notes = (await coreState(page)).notes;
+    expect(electronicsId).toBeDefined();
+    expect(notes.at(-1)?.note.workspaceId).toBe(electronicsId);
+  });
+});

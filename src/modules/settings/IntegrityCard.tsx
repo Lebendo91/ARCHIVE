@@ -128,10 +128,12 @@ function ProblemItem({
                 repair('set-aside', async () => {
                   const moved = await setAsideUnreferencedFiles();
                   if (moved.folder !== null) {
+                    // Where the files went is told nowhere else.
                     toast.success(
                       tCount('settings.storage.integrity.setAsideDone', moved.count, {
                         folder: moved.folder,
                       }),
+                      { essential: true },
                     );
                   }
                 });
