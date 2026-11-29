@@ -1,8 +1,9 @@
 #!/usr/bin/env bash
 # Builds the ngspice simulator shipped with ARCHIVE (ARCHITECTURE §17.1), from its source archive checked against
-# a pinned SHA-256, without any GPL component nor external library: no XSPICE (one of its models is GPL), no OSDI
-# (MPL), no KLU (LGPL), no readline or FFTW (GPL), no OpenMP. What remains is BSD code plus numparam (LGPL), part
-# of ngspice's core.
+# a pinned SHA-256, without any GPL component nor external library: no OSDI (MPL), no KLU (LGPL), no readline or
+# FFTW (GPL), no OpenMP. The executable keeps the XSPICE framework (public domain; ngspice 47 does not compile
+# without it), but XSPICE's code models, built as separate .cm libraries and among which `table` is GPL, are never
+# shipped nor loaded. What remains is BSD and public-domain code, plus numparam (LGPL), part of ngspice's core.
 #
 # Runs on Linux and in an MSYS2 MINGW64 shell on Windows, on a throwaway CI machine: the archive's `configure`
 # script is downloaded code, never run on a development machine.
@@ -31,7 +32,6 @@ cd "$work/ngspice-${VERSION}"
 options=(
   --disable-debug
   --without-x
-  --disable-xspice
   --disable-osdi
   --disable-cider
   --disable-klu
@@ -55,6 +55,7 @@ case "$(uname -s)" in
 esac
 
 make -j"$(nproc)"
+# The executable only: never the code models (src/xspice/icm/*/*.cm).
 cp "src/${executable}" "$out/${executable}"
 cp COPYING "$out/ngspice-COPYING.txt"
 cp "$archive" "$out/"

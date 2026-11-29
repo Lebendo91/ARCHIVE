@@ -160,10 +160,13 @@ jobs:
           if (-not (Test-Path (Join-Path $data 'user-file.txt'))) { throw 'MSI: the uninstallation removed the user data' }
           Write-Host 'MSI: uninstalled, the data folder is intact.'
 
-      - name: API keys in the real Windows Credential Manager
-        # Only Windows has the credential store ARCHIVE keeps the AI keys in: its test runs here.
+      - name: API keys in the real Windows Credential Manager, simulations with the shipped ngspice
+        # Only Windows has the credential store ARCHIVE keeps the AI keys in: its test runs here. The simulation
+        # tests (fidelity against analytic solutions, time limit, failures) run on the ngspice built above.
         working-directory: src-tauri
-        run: cargo test --lib ai::secret
+        env:
+          ARCHIVE_REQUIRE_NGSPICE: '1'
+        run: cargo test --lib -- ai::secret simulation::tests
 
       - name: Upload installers
         uses: actions/upload-artifact@v4

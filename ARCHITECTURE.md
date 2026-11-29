@@ -917,7 +917,7 @@ Phase 1  Fondation : shell, design system, i18n, routage, CI
 
 | Décision | Justification |
 |---|---|
-| ngspice 47, compilé par le projet sans XSPICE, OSDI, KLU, readline, FFTW ni OpenMP | Licence BSD (plus LGPL de `numparam`) compatible avec un produit fermé ; les binaires MSYS2 lient des bibliothèques GPL (§17.1) |
+| ngspice 47, compilé par le projet sans OSDI, KLU, readline, FFTW ni OpenMP ; modèles XSPICE jamais livrés | Licence BSD et domaine public (plus LGPL de `numparam`), compatible avec un produit fermé ; les binaires MSYS2 lient des bibliothèques GPL (§17.1) |
 | Processus séparé plutôt que bibliothèque partagée | Isolation des plantages et de l'`exit()` fatal, délai maximal, exécutable remplaçable (LGPL), aucune liaison Rust maintenue (§17.2) |
 | Aucune netlist reçue n'est exécutée : circuits structurés, netlist générée par le cœur | `shell`, `.include` et `.spiceinit` sont exploitables (vérifié) ; un pack de cours partagé ne doit rien pouvoir exécuter |
 | Notation ingénieur sans le piège de SPICE (`M` = méga) | Les étudiants écrivent 1 MΩ ; SPICE lirait 1 mΩ |
@@ -1096,9 +1096,15 @@ vérifier l'intégration du moteur sous Windows et la fidélité des résultats,
   `icm/table` (GPLv2+), `tclspice.c` (LGPLv2), `frontend/numparam` (LGPLv2+), XSPICE et `ndev` (domaine public),
   `maths/sparse` (MIT).
 - **Les binaires tout faits ne conviennent pas** : le paquet MSYS2 est lié à FFTW et readline, sous GPL. Le projet
-  compile donc ngspice lui-même avec `--disable-xspice --disable-osdi --disable-klu --with-readline=no
-  --with-editline=no --with-fftw3=no --disable-openmp --disable-debug --without-x`. Le binaire ne contient alors
-  que du code BSD, plus `numparam` (LGPL), qui fait partie du cœur.
+  compile donc ngspice lui-même avec `--disable-osdi --disable-cider --disable-klu --with-readline=no
+  --with-editline=no --with-fftw3=no --disable-openmp --disable-debug --without-x`.
+- XSPICE reste compilé, car ngspice 47 ne compile pas sans lui (erreur constatée dans la CI : `OPT_ENH_RSHUNT`
+  n'est déclaré qu'avec XSPICE). L'exécutable n'en lie que le cadre, en domaine public (vérifié dans
+  `src/Makefile.am`). Les modèles XSPICE, dont `table` en GPL, sont des bibliothèques `.cm` séparées : elles ne sont
+  jamais livrées, et ngspice ne les charge pas, puisque ses dossiers d'initialisation pointent vers le dossier vide
+  de chaque simulation.
+- Le binaire livré ne contient ainsi que du code BSD et du domaine public, plus `numparam` (LGPL), qui fait partie
+  du cœur.
 - **LGPL de `numparam`** : ngspice reste un exécutable séparé, remplaçable par l'utilisateur, avec lequel ARCHIVE
   communique par fichiers. La conformité passe par la notice de licence et la fourniture des sources exactes de
   ngspice 47 et du script de compilation. **À faire valider par un juriste avant la vente.**
