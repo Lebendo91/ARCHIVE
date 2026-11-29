@@ -368,6 +368,53 @@ fn result_files_are_read_with_their_bounds() {
 }
 
 #[test]
+fn signals_are_named_as_in_the_circuit_and_sources_deliver_their_current() {
+    let names: HashMap<String, String> = [("v_e", "E"), ("l_l1", "L1"), ("e_u1", "U1")]
+        .into_iter()
+        .map(|(element, name)| (element.to_owned(), name.to_owned()))
+        .collect();
+    // Transient: SPICE's -2 mA into the source's + terminal is 2 mA delivered; a coil keeps its sign; the
+    // amplifier's internal source is left out.
+    let plot = raw::parse(&raw_file(
+        "real",
+        &["time", "v(out)", "i(v_e)", "i(l_l1)", "i(e_u1)"],
+        &[0.0, 1.0, -2e-3, 1e-3, 5.0, 1e-3, 2.0, -1e-3, -3e-3, 6.0],
+    ))
+    .expect("parsed");
+    let (axis, found) = signals(plot, &names).expect("signals");
+    assert_eq!(axis, [0.0, 1e-3]);
+    let described: Vec<(Quantity, &str, &[f64])> = found
+        .iter()
+        .map(|signal| {
+            (
+                signal.quantity,
+                signal.of.as_str(),
+                signal.values.as_slice(),
+            )
+        })
+        .collect();
+    assert_eq!(
+        described,
+        [
+            (Quantity::Voltage, "out", &[1.0, 2.0][..]),
+            (Quantity::Current, "E", &[2e-3, 1e-3][..]),
+            (Quantity::Current, "L1", &[1e-3, -3e-3][..]),
+        ]
+    );
+    // AC: the same magnitude, the phase turned by half a turn and kept within ]-180°, 180°].
+    let plot = raw::parse(&raw_file(
+        "complex",
+        &["frequency", "i(v_e)"],
+        &[100.0, 0.0, 0.0, -1.0, 1000.0, 0.0, -1.0, 0.0],
+    ))
+    .expect("parsed");
+    let (_, found) = signals(plot, &names).expect("signals");
+    let current = &found[0];
+    assert_eq!(current.values, [1.0, 1.0]);
+    assert_eq!(current.phase, Some(vec![90.0, 0.0]));
+}
+
+#[test]
 fn simulator_messages_are_classified() {
     let singular = "Warning: singular matrix:  check node out\nError: no convergence";
     assert_eq!(failure_reason(singular), FailureReason::SingularMatrix);
@@ -479,10 +526,10 @@ fn a_voltage_divider_and_the_source_current() {
         1e-9,
         "V(out)",
     );
-    // SPICE counts the current of a source from + to − through it: a source that delivers power is negative.
+    // The source delivers 2.5 mA (generator convention; ngspice itself reports -2.5 mA, counted into its + terminal).
     assert_close(
         signal(&result, Quantity::Current, "V1").values[0],
-        -2.5e-3,
+        2.5e-3,
         1e-9,
         "I(V1)",
     );

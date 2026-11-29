@@ -25,8 +25,8 @@ case "$(uname -s)" in
     echo "$dlls"
     while read -r dll; do
       case "$dll" in
-        kernel32.dll | user32.dll | advapi32.dll | shell32.dll | msvcrt.dll | ucrtbase.dll | ws2_32.dll | \
-          gdi32.dll | comdlg32.dll | psapi.dll | api-ms-win-*.dll) ;;
+        kernel32.dll | user32.dll | advapi32.dll | shell32.dll | shlwapi.dll | msvcrt.dll | ucrtbase.dll | \
+          ws2_32.dll | gdi32.dll | comdlg32.dll | psapi.dll | api-ms-win-*.dll) ;;
         *) fail "depends on $dll, which is not part of Windows" ;;
       esac
     done <<<"$dlls"

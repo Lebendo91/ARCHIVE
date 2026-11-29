@@ -160,7 +160,8 @@ pub struct Signal {
     /// The node of a voltage (with respect to the ground), or the component a current flows through, as named in
     /// the circuit.
     pub of: String,
-    /// Volts or amperes; for an AC analysis, the magnitude.
+    /// Volts or amperes; for an AC analysis, the magnitude. The current of a voltage source is positive when the
+    /// source delivers it, out of its + terminal (generator convention, as in courses; SPICE counts the opposite).
     pub values: Vec<f64>,
     /// AC analysis only: the phase, in degrees.
     #[ts(optional)]
@@ -508,6 +509,33 @@ fn detail(log: &str) -> String {
     text.chars().take(DETAIL_MAX).collect()
 }
 
+/// The current of a voltage source as courses count it (generator convention): positive when the source delivers
+/// it, out of its + terminal. SPICE counts it the other way, into the + terminal.
+fn delivered(column: raw::Column) -> raw::Column {
+    match column.phase {
+        // AC: the same magnitude, half a turn of phase, kept within ]-180°, 180°].
+        Some(phase) => raw::Column {
+            real: column.real,
+            phase: Some(
+                phase
+                    .into_iter()
+                    .map(|degrees| {
+                        if degrees > 0.0 {
+                            degrees - 180.0
+                        } else {
+                            degrees + 180.0
+                        }
+                    })
+                    .collect(),
+            ),
+        },
+        None => raw::Column {
+            real: column.real.into_iter().map(|value| -value).collect(),
+            phase: None,
+        },
+    }
+}
+
 /// Turns the simulator's vectors into signals named as in the circuit.
 fn signals(
     plot: raw::RawPlot,
@@ -520,7 +548,7 @@ fn signals(
             axis = plot.real(index);
             continue;
         }
-        let values = plot.column(index);
+        let mut values = plot.column(index);
         let (quantity, of) = if let Some(node) = variable
             .strip_prefix("v(")
             .and_then(|rest| rest.strip_suffix(')'))
@@ -532,7 +560,12 @@ fn signals(
         {
             // Currents of the sources and coils the user placed; internal ones (the amplifier) are left out.
             match names.get(element) {
-                Some(name) if !element.starts_with("e_") => (Quantity::Current, name.clone()),
+                Some(name) if !element.starts_with("e_") => {
+                    if element.starts_with("v_") {
+                        values = delivered(values);
+                    }
+                    (Quantity::Current, name.clone())
+                }
                 _ => continue,
             }
         } else {

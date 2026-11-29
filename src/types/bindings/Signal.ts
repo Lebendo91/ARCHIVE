@@ -11,7 +11,8 @@ export type Signal = { quantity: Quantity,
  */
 of: string, 
 /**
- * Volts or amperes; for an AC analysis, the magnitude.
+ * Volts or amperes; for an AC analysis, the magnitude. The current of a voltage source is positive when the
+ * source delivers it, out of its + terminal (generator convention, as in courses; SPICE counts the opposite).
  */
 values: Array<number>, 
 /**

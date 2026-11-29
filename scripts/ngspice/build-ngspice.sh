@@ -3,14 +3,15 @@
 # a pinned SHA-256, without any GPL component nor external library: no OSDI (MPL), no KLU (LGPL), no readline or
 # FFTW (GPL), no OpenMP. The executable keeps the XSPICE framework (public domain; ngspice 47 does not compile
 # without it), but XSPICE's code models, built as separate .cm libraries and among which `table` is GPL, are never
-# shipped nor loaded. What remains is BSD and public-domain code, plus numparam (LGPL), part of ngspice's core.
+# shipped nor loaded. What remains is BSD and public-domain code, plus numparam (LGPL), part of ngspice's core,
+# and cppduals (MPL 2.0, a header library of the HICUM L2 transistor model, which ngspice's COPYING does not list).
 #
 # Runs on Linux and in an MSYS2 MINGW64 shell on Windows, on a throwaway CI machine: the archive's `configure`
 # script is downloaded code, never run on a development machine.
 #
 # Usage: scripts/ngspice/build-ngspice.sh <output directory>
-# Writes the executable (ngspice or ngspice.exe), ngspice's licence (COPYING) and the source archive itself, which
-# the LGPL asks to make available with the binary.
+# Writes the executable (ngspice or ngspice.exe), its licences (ngspice's COPYING, then the components compiled
+# into it) and the source archive itself, which the LGPL and the MPL ask to make available with the binary.
 set -euo pipefail
 
 VERSION=47
@@ -46,22 +47,53 @@ options=(
   --disable-openmp
 )
 
+windows=false
 case "$(uname -s)" in
-  MINGW* | MSYS*)
-    # One self-contained console executable: the GCC runtime and winpthreads are linked in (GCC Runtime Library
-    # Exception, MIT/ZPL licences), so nothing but Windows' own DLLs is needed next to it.
-    ./configure "${options[@]}" CFLAGS="$cflags" LDFLAGS="-s -static -static-libgcc -static-libstdc++"
-    executable=ngspice.exe
-    ;;
-  *)
-    ./configure "${options[@]}" CFLAGS="$cflags" LDFLAGS="-s"
-    executable=ngspice
-    ;;
+  MINGW* | MSYS*) windows=true ;;
 esac
 
-make -j"$(nproc)"
+./configure "${options[@]}" CFLAGS="$cflags" LDFLAGS="-s"
+if $windows; then
+  # One self-contained console executable: the GCC runtime, libstdc++ (HICUM is C++) and winpthreads (which also
+  # provides clock_gettime) are linked in, so nothing but Windows' own DLLs is needed next to it. In LDFLAGS,
+  # libtool keeps -static for itself (static libtool libraries), and the executable is linked by the C driver,
+  # for which -static-libstdc++ does nothing (libstdc++ comes as -lstdc++ in LIBS): -all-static, for this one
+  # link, makes libtool pass -static to GCC.
+  make -j"$(nproc)" ngspice_LDFLAGS=-all-static
+  executable=ngspice.exe
+else
+  make -j"$(nproc)"
+  executable=ngspice
+fi
+
 # The executable only: never the code models (src/xspice/icm/*/*.cm).
 cp "src/${executable}" "$out/${executable}"
-cp COPYING "$out/ngspice-COPYING.txt"
 cp "$archive" "$out/"
+
+notices="$out/ngspice-COPYING.txt"
+cp COPYING "$notices"
+{
+  printf '\n%s\n' "================================================================================"
+  printf '%s\n' "Components compiled into this ngspice executable (ARCHIVE's build of ngspice ${VERSION})"
+  printf '%s\n\n' "================================================================================"
+  printf '%s\n' "* cppduals (src/include/cppduals), used by the HICUM L2 model: Mozilla Public License 2.0"
+  printf '%s\n' "  (https://mozilla.org/MPL/2.0/). The complete source code of this build is the archive"
+  printf '%s\n' "  ngspice-${VERSION}.tar.gz (SHA-256 ${SHA256}),"
+  printf '%s\n' "  published with ARCHIVE's installers and at"
+  printf '%s\n' "  https://sourceforge.net/projects/ngspice/files/ng-spice-rework/${VERSION}/"
+} >>"$notices"
+if $windows; then
+  {
+    printf '\n%s\n' "* The GCC runtime and libstdc++: GNU GPL version 3 with the GCC Runtime Library Exception,"
+    printf '%s\n' "  which allows them in a program compiled by GCC under any licence."
+    printf '%s\n\n' "* mingw-w64 winpthreads: MIT and BSD licences, reproduced below."
+  } >>"$notices"
+  # The notice the MIT and BSD licences ask to reproduce, as MSYS2 installs it.
+  winpthreads=$(find /mingw64/share/licenses -ipath '*winpthreads*' -type f 2>/dev/null | sort | head -n 1 || true)
+  [ -n "$winpthreads" ] || {
+    echo "::error::the licence of winpthreads was not found under /mingw64/share/licenses" >&2
+    exit 1
+  }
+  cat "$winpthreads" >>"$notices"
+fi
 echo "ngspice ${VERSION} built: $out/${executable}"
