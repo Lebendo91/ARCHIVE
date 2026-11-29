@@ -78,3 +78,24 @@ jobs:
             echo "::error::src/types/bindings is out of date: run 'cargo test' in src-tauri and commit the result."
             exit 1
           }
+
+  audit:
+    name: Dependency audit (cargo audit, npm audit)
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-node@v5
+        with:
+          node-version: 22
+      # The dependencies shipped to users: any known vulnerability fails the build.
+      - name: npm audit (production dependencies)
+        run: npm audit --omit=dev --audit-level=low
+      - uses: dtolnay/rust-toolchain@stable
+      - name: Install cargo-audit
+        run: cargo install cargo-audit --locked
+      # Vulnerabilities fail the build; « unmaintained » or « unsound » warnings are listed only (they come from
+      # Tauri's Linux stack, ARCHITECTURE §12).
+      - name: cargo audit
+        working-directory: src-tauri
+        run: cargo audit

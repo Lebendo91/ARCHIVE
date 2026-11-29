@@ -118,7 +118,7 @@ archive/
 3. **Ajouts :** `src/i18n/` (français principal, architecture prête pour l'internationalisation),
    `assets/brand/`, `.github/workflows/` (développement 100 % cloud) et `CLAUDE.md` (continuité entre sessions).
 
-## 4. Frontend — *Implémenté (Phases 1 à 8)*
+## 4. Frontend — *Implémenté (Phases 1 à 10)*
 
 ### 4.1 Responsabilités
 
@@ -169,6 +169,16 @@ bouton mort).
   attente jusqu'à ce que les vues concernées soient rafraîchies : un dialogue ne se ferme jamais sur des données
   périmées.
 - Le cœur Rust est la source de vérité : aucun état métier n'est dupliqué dans les stores.
+- **Paramètres** (Phase 10, spec §15) : enregistrés par le cœur (`repo/settings.rs`, une valeur JSON par clé,
+  valeur par défaut si elle manque ou ne se lit pas), appliqués par `AppProviders` avant l'affichage qui les
+  montre : langue, taille du texte (taille de police de la racine : tout est en `rem`, donc toute l'interface
+  suit), animations réduites (`data-motion="reduced"` sur la racine, mêmes règles CSS que la préférence du
+  système) et préférences de notification (store des notifications). Une modification s'affiche tout de suite et
+  s'annule si le cœur la refuse ; les modifications s'exécutent dans l'ordre (des choix rapides au clavier
+  aboutissent au dernier). La page d'ouverture est placée dans l'adresse avant la création du routeur ; la
+  dernière page consultée est gardée dans le `localStorage` (commodité non critique, chemins de l'application
+  seulement). L'espace par défaut, validé par le cœur (existant et non archivé, sinon ignoré à la lecture), sert
+  de destination aux imports et aux notes créés hors d'un espace.
 
 ### 4.4 Design system
 
@@ -221,7 +231,7 @@ Règles qui en découlent :
 - Les textes anglais de la spec sont traduits dans l'interface (« Bonjour. Bienvenue dans ARCHIVE. »). Le
   traitement de la signature de marque est une décision ouverte (§16).
 
-## 5. Cœur natif Rust — *Implémenté (Phases 1 à 8)*
+## 5. Cœur natif Rust — *Implémenté (Phases 1 à 10)*
 
 - **Implémenté en Phase 1** : `app_info` (version, commit, profil de compilation, plateforme, version de
   Tauri, affichés dans Paramètres › À propos) et `log_frontend_event`. Ce dernier reçoit les diagnostics de
@@ -262,7 +272,8 @@ Règles qui en découlent :
   une écriture longue.
 - À chaque connexion : `PRAGMA foreign_keys = ON`, `busy_timeout = 5000` ; pour l'écriture,
   `journal_mode = WAL` (vérifié) et `synchronous = NORMAL`.
-- Contrôles d'intégrité (`PRAGMA integrity_check`, `foreign_key_check`) exposés dans Paramètres › Stockage.
+- Contrôles d'intégrité exposés dans Paramètres › Stockage, étendus en Phase 10 aux copies des documents et à l'index
+  de recherche (§7.2).
 
 ### 6.2 Conventions
 
@@ -297,8 +308,8 @@ justifiés :
 | `search_history` | Historique de recherche, effaçable | 6 |
 | `app_settings` | Paramètres clé/valeur | 2 |
 | `ai_providers` | Fournisseur, modèle, préférences non secrètes et **référence** vers le secret | 9 |
-| `conversations`, `messages`, `message_citations` | Assistant IA | 9 |
-| `backups` | Historique des sauvegardes | 10 |
+| `conversations`, `conversation_messages` | Assistant IA : questions, réponses et, avec chaque réponse, les passages envoyés (`sources_json`) | 9 |
+| `backups` | Historique des sauvegardes : emplacement, date, taille, contenu, dernière vérification | 10 |
 
 **Écarts assumés par rapport à la spec §5.1 (Phase 2) :**
 - `app_settings` utilise la clé (`setting_key`) comme clé primaire, sans colonne `id` : la clé est l'identité
@@ -369,6 +380,86 @@ La variable `ARCHIVE_DATA_DIR` le remplace pour les tests et le développement.
   d'origine, sans tenir compte de la casse ni des accents, grâce à la fonction SQL `archive_fold` enregistrée
   par le cœur. SQLite seul ne replie que les lettres ASCII.
 - **Exports** : noms assainis pour Windows (noms réservés `CON`, `NUL`…, caractères interdits, longueur).
+
+### 7.1 Sauvegarde, restauration et export — *Implémenté (Phase 10)*
+
+- **Sauvegarde = un fichier ZIP ouvert** (spec §16.1), à l'emplacement choisi par l'utilisateur (dialogue
+  d'enregistrement ouvert par le cœur) : `manifest.json`, `archive.db` et `files/…` (les copies gérées, avec leur
+  arborescence). La base est un instantané cohérent pris par `VACUUM INTO`, même pendant l'utilisation. Le
+  manifeste donne la version du format, de l'application et du schéma, la date, les nombres d'éléments, et
+  l'empreinte SHA-256 et la taille de chaque fichier. **Aucun secret** : les clés sont dans le Gestionnaire
+  d'identifiants, la base n'en nomme que l'entrée ; le manifeste le dit (`secretsIncluded: false`).
+- **Historique** (table `backups`, schéma v5) : emplacement, date, taille, contenu, dernière vérification ; une
+  sauvegarde déplacée ou supprimée est signalée comme introuvable, jamais effacée de l'historique en silence.
+- **Vérification** : seules les entrées attendues sont acceptées (pas de chemin absolu ni `..`, noms de fichiers
+  gérés seulement) ; chaque empreinte est recalculée ; la base extraite passe `PRAGMA integrity_check` ; un schéma
+  plus récent que l'application est refusé.
+- **Restauration en deux temps** (spec §16.3) : après validation et affichage de la date et du contenu, puis
+  confirmation, le cœur extrait la sauvegarde (empreintes vérifiées) dans `restore/` et redémarre ARCHIVE. Au
+  démarrage, **avant toute ouverture de la base** (aucune connexion ni verrou Windows), les données actuelles sont
+  déplacées dans `backups/before-restore-<date>/` puis remplacées par celles de la sauvegarde. Rien n'est supprimé :
+  en cas d'échec, les déplacements sont annulés, et ce qui ne pourrait pas être remis en place reste dans ce
+  dossier. Une notification au démarrage dit ce qui s'est passé (`AppStatus.restore` : appliquée, ou non, et le
+  dossier qui garde les données). La restauration n'est tentée qu'une fois ; la copie extraite est ensuite
+  effacée (une nouvelle tentative extrait la sauvegarde à nouveau). Les dossiers `before-restore-…` ne sont pas
+  effacés automatiquement : leur taille compte dans celle du dossier des sauvegardes (Paramètres › Stockage).
+  L'historique des sauvegardes traverse la restauration : la base restaurée ne connaît que les sauvegardes
+  antérieures à elle ; l'historique courant est donc gardé dans le marqueur de restauration, puis réécrit dans la
+  base restaurée une fois ouverte (la sauvegarde restaurée y figure, vérifiée).
+  Une sauvegarde d'un schéma plus ancien est migrée normalement (avec sa copie de sécurité habituelle).
+- **Commandes** (`commands/backup.rs`) : `backup_overview`, `backup_create` (dialogue d'enregistrement du cœur,
+  extension `.zip` imposée, progression par `Channel`), `backup_verify`, `backup_open_file` (fichier choisi dans un
+  dialogue du cœur, vérifié puis ajouté à l'historique), `backup_restore` (préparation puis redémarrage : la
+  commande ne répond que si la sauvegarde ne peut pas être restaurée), `backup_forget` (l'historique seulement),
+  `backup_reveal`. L'interface ne fournit jamais de chemin : seulement des identifiants de l'historique.
+- **Export** (spec §16.2 et §16.4, `export/`) de toute la base ou d'un espace de travail, dans un **nouveau
+  dossier** `ARCHIVE-export-<date>` (ou `ARCHIVE-export-<espace>-<date>`) créé dans le dossier choisi par
+  l'utilisateur (dialogue du cœur) : numéroté si le nom existe, écrit sous `….partial` puis renommé, supprimé en
+  cas d'échec ; jamais à l'intérieur du dossier de données d'ARCHIVE ; rien d'autre n'est touché.
+  - `documents/<espace>/<dossiers>/<nom d'origine>` : les copies gérées, sous leur nom d'origine ;
+    `notes/<espace>/<dossiers>/<titre>.md` : les notes en Markdown, avec un en-tête YAML (titre, identifiant,
+    dates ISO 8601, espace, dossier, étiquettes, favori ; valeurs écrites comme des chaînes JSON, donc du YAML
+    valide). Les éléments sans espace sont à la racine de `documents/` et `notes/`.
+  - Noms rendus sûrs pour Windows (caractères interdits, noms réservés, 100 caractères au plus en gardant
+    l'extension), numérotés « (2) », « (3) »… sans tenir compte de la casse, comme Windows.
+  - Les notes enregistrées en document TipTap sont converties en Markdown **par l'interface**, avec la conversion
+    de l'export d'une note (Phase 5), puis envoyées au cœur ; les notes Markdown ou texte sont écrites telles
+    quelles ; une note dont le document est illisible est écrite en texte brut plutôt que perdue.
+  - `metadata/documents.csv`, `notes.csv`, `workspaces.csv`, `relations.csv` : RFC 4180, UTF-8 avec BOM (pour
+    que les tableurs lisent les accents), fins de ligne CRLF. Une cellule qui commencerait comme une formule
+    (`=`, `+`, `-`, `@`, tabulation) est précédée d'une apostrophe, pour qu'un tableur ne l'exécute pas ;
+    `archive.json` garde la valeur exacte.
+  - `archive.json` (format `archive-export`, version 1) : espaces, dossiers, étiquettes, documents (avec leur
+    fichier), notes (avec leur Markdown), relations entre éléments exportés, concepts et leurs mentions, et,
+    pour un export complet seulement, les conversations de l'assistant.
+  - Ni la corbeille, ni aucun secret (la configuration des fournisseurs n'est pas exportée). Une copie gérée
+    manquante est nommée dans le résumé, laissée vide dans les tableaux (`file`) et `null` dans `archive.json` ;
+    le reste est exporté.
+  - Commandes : `export_notes_source`, `export_create` (dialogue de dossier du cœur, progression par `Channel`),
+    `export_reveal` (le dernier export de la session, gardé par le cœur : l'interface n'envoie jamais de chemin).
+
+### 7.2 Intégrité des données et réparations — *Implémenté (Phase 10)*
+
+Le contrôle (`integrity/`, Paramètres › Stockage, spec §5.2 et §18.4) **ne fait que lire** ; il rend des problèmes
+typés que l'interface explique en mots simples, chacun avec la réparation sûre qu'il permet :
+
+| Problème | Détection | Réparation proposée |
+|---|---|---|
+| Base endommagée | `PRAGMA integrity_check` (structure, et cohérence des tables FTS5) | Aucune automatique : restaurer une sauvegarde ; le détail de SQLite est dans un volet « Détail technique » et dans le journal |
+| Références rompues | `pragma_foreign_key_check`, regroupé par table | Aucune automatique (même conseil) |
+| Copie d'un document introuvable ou modifiée | Existence et taille de chaque copie gérée (corbeille comprise) | « Retrouver le fichier… » : le fichier choisi (dialogue du cœur) est copié à part, son SHA-256 comparé à celui de l'import ; la copie n'est remplacée que s'il est identique |
+| Fichiers qu'aucun document ne désigne | Copies gérées sans document, de plus de dix minutes (jamais un import en cours) | « Mettre de côté » : déplacés dans `backups/unreferenced-files-<date>/`, jamais supprimés |
+| Index de recherche incomplet | Éléments sans entrée d'index, entrées d'éléments disparus | « Reconstruire l'index » : données dérivées, reconstruites depuis les documents, notes, espaces et étiquettes |
+
+- Cinquante documents au plus sont nommés, les autres comptés. Après chaque réparation, le contrôle est relancé.
+- Le contrôle s'exécute sur une **connexion SQLite neuve** (`Database::read_fresh`). La validation native a montré
+  qu'après des écritures par la connexion d'écriture, le contrôle FTS5 de SQLite 3.54, exécuté sur une connexion de
+  lecture ouverte depuis longtemps, signalait « fts5: checksum mismatch » alors que l'index était sain (une
+  connexion neuve et celle d'écriture le voyaient cohérent). Les requêtes de recherche n'en souffrent pas
+  (vérifié : un mot écrit est retrouvé par tous les lecteurs). Un test Rust reproduit le cas et échoue sans ce
+  choix.
+- Commandes : `database_check_integrity`, `integrity_rebuild_search_index`, `integrity_set_aside_files`,
+  `documents_relink_file`. Aucune ne reçoit de chemin de l'interface.
 
 ## 8. Pipeline d'import et moteur de mémoire — *Implémenté (Phases 4 et 7)*
 
@@ -664,7 +755,7 @@ concepts (spec §15.4).
 - **Graphe** : nœuds « concept » (hexagones cyan) reliés aux éléments qui les mentionnent, masqués par défaut,
   activables dans les filtres ; un concept ouvre la recherche de son nom.
 
-## 12. Modèle de sécurité — *Socle implémenté (Phase 1), renforcé à chaque phase*
+## 12. Modèle de sécurité — *Implémenté (Phases 1 à 9), revu en Phase 10*
 
 - **Capabilities Tauri minimales** : aucune permission `fs`, `shell` ni `http` pour la WebView. Seuls les
   plugins nécessaires sont activés (dialogues d'ouverture et d'enregistrement, ouverture externe), avec la portée
@@ -672,7 +763,8 @@ concepts (spec §15.4).
 - **CSP stricte** (`src-tauri/tauri.conf.json`, Phase 1) : `default-src 'self'`, `script-src 'self'`,
   `connect-src ipc: http://ipc.localhost` (aucune connexion externe possible depuis la WebView),
   `img-src 'self' data: blob:`, `font-src 'self' data:`, `worker-src 'self' blob:`, `object-src 'none'`,
-  `frame-src 'none'`, `base-uri 'self'`, `form-action 'none'`. Le schéma `archive:` s'ajoutera en Phase 4.
+  `frame-src 'none'`, `base-uri 'self'`, `form-action 'none'`. Aucun schéma personnalisé : les octets d'un document
+  passent par une commande (`documents_read_range`), pour le document désigné par son identifiant seulement.
   - **Exception justifiée** : `style-src 'self' 'unsafe-inline'`, accompagnée de
     `dangerousDisableAssetCspModification: ["style-src"]`. Les primitives Radix et TipTap (Phase 5)
     positionnent leurs éléments par styles en ligne. Si Tauri ajoutait ses empreintes à `style-src`, le
@@ -682,7 +774,11 @@ concepts (spec §15.4).
     WebSocket de rechargement à chaud).
   - Vérification : l'interface remonte toute violation au journal natif via `securitypolicyviolation`. Le
     binaire de production lancé sous Xvfb n'en a remonté aucune.
-- **Capability** `main-window` : uniquement `core:event:default`. Le protocole `asset:` est désactivé.
+- **Capability** `main-window` : `core:event:default` et `core:window:allow-destroy` (fermer sa propre fenêtre,
+  une fois la note en cours enregistrée). Le protocole `asset:` est désactivé, `withGlobalTauri` aussi.
+- **`freezePrototype`** (Phase 10) : `Object.prototype` est gelé dans la WebView, contre la pollution de prototype.
+  Vérifié sur le binaire de production par les validations natives des Phases 8 (graphe et son worker), 9
+  (assistant, rendu Markdown, flux) et 10 (import pdf.js, éditeur, sauvegarde, export, intégrité).
 - **Entrées** : chaque commande valide ses paramètres (UUID, bornes, énumérations). Les chemins sont canonicalisés
   et doivent désigner des fichiers réguliers. Les chemins internes sont construits à partir des identifiants
   uniquement, ce qui empêche toute traversée de répertoire (spec §18.2).
@@ -690,14 +786,29 @@ concepts (spec §15.4).
   isolée. Un document malformé produit une erreur propre, jamais un plantage.
 - **Secrets** : stockés dans le Credential Manager, jamais journalisés, jamais inclus dans les sauvegardes par
   défaut, jamais transmis au frontend (l'interface sait seulement si une clé est configurée).
-- **Journaux** : `tracing`, fichier à rotation dans `logs/`, sans contenu de document ni secret, avec des
-  identifiants d'erreur pour la corrélation.
+- **Journaux** : `tauri-plugin-log`, `logs/archive.log` (5 Mo, cinq fichiers conservés), sans contenu de document
+  ou de note, sans requête ni réponse de l'assistant, sans secret ; des identifiants et des nombres seulement.
+  Les messages d'erreur techniques peuvent citer un chemin local (le journal reste sur l'appareil).
 - **Vie privée** : aucune télémétrie, aucune synchronisation, aucun envoi automatique. Le seul trafic réseau est
   celui des appels IA déclenchés par l'utilisateur (spec §18.1).
 - **Comportement d'application de bureau** (production) : les raccourcis de rechargement et d'impression
   sont bloqués, et le menu contextuel natif est limité aux champs éditables et au texte sélectionné. L'effet
   réel sous WebView2 sera vérifié sur Windows.
-- **Dépendances** : `cargo audit` et `npm audit` dans la CI (au plus tard en Phase 10).
+- **Dépendances** : job « Dependency audit » de la CI (Phase 10) : `npm audit --omit=dev` (toute vulnérabilité
+  des dépendances livrées fait échouer) et `cargo audit` (toute vulnérabilité fait échouer).
+
+### 12.1 Revue de sécurité de la Phase 10 (spec §18)
+
+| Point | Constat | Suite |
+|---|---|---|
+| Capacités, CSP | Conformes ci-dessus ; aucune violation remontée par les validations natives | — |
+| Entrées des commandes | Aucune commande ne reçoit de chemin de l'interface : chemins issus des dialogues du cœur ou des événements de glisser-déposer du système. Identifiants UUID vérifiés ; requêtes de recherche (500 caractères, 300 pour l'historique), clés (8 à 512 caractères), Markdown (10 Mo), noms et titres bornés ; types de relation sur liste blanche ; adresses externes : `http`/`https` avec hôte et `mailto` seulement, 2 048 caractères | — |
+| Fichiers importés | Types de documents seulement (aucun exécutable), signature vérifiée, 512 Mo au plus, extraction bornée ; ouverts par l'application du système, jamais exécutés par ARCHIVE | — |
+| Sauvegardes reçues | Entrées et chemins vérifiés (pas de traversée), empreintes recalculées. **Corrigé** : chaque entrée n'est plus lue au-delà de sa taille déclarée (+1 octet), l'espace libre est vérifié avant d'écrire quoi que ce soit (une archive piégée ne peut plus remplir le disque), au plus 50 problèmes rapportés | Tests Rust |
+| Export | Nouveau dossier seulement, jamais dans les données d'ARCHIVE, noms rendus sûrs, cellules CSV protégées contre les formules | — |
+| Interface | Aucun `innerHTML`, `eval` ni `new Function` ; Markdown de l'assistant rendu par React sans HTML | `freezePrototype` activé |
+| Secrets | Gestionnaire d'identifiants de Windows ; jamais en base, au journal, dans une sauvegarde ou un export (vérifié par les validations natives) | — |
+| Dépendances | `npm audit` : 0 vulnérabilité. `cargo audit` : 4 vulnérabilités transitives via Tauri (`cookie` 0.18.2, `time` 0.3.45, `quick-xml` 0.38.4 par `plist` 1.8.0) **corrigées** par des mises à jour compatibles (`cookie` 0.18.3, `time` 0.3.55, `plist` 1.10.5). Restent 6 avertissements sans correctif publié (`proc-macro-error`, `glib` 0.18 dans la pile GTK de Linux ; `zbus_names`, `zvariant`, `zvariant_derive` par D-Bus sous Linux ; `chrono` sans chemin de dépendance trouvé) : code Linux, absent de la cible Windows | Job d'audit en CI |
 
 ## 13. Tests et assurance qualité
 
@@ -714,6 +825,41 @@ concepts (spec §15.4).
 Règle absolue : un test n'est déclaré réussi que s'il a été exécuté, et son résultat est consigné dans
 `DEVELOPMENT_PROGRESS.md` (spec §22).
 
+### 13.1 Performances et mémoire — mesures de la Phase 10
+
+Conteneur Linux (Xeon 2,1 GHz partagé), mode release ; chiffres indicatifs, à refaire sous Windows (WebView2 n'a
+pas la même empreinte que WebKitGTK).
+
+**Cœur** (`perf::operations_of_phase_10_on_a_generated_corpus` : 2 000 documents de 8 pages avec leur copie de
+64 Ko, soit 125 Mo de fichiers, 3 000 notes, base de 145 Mo) :
+
+| Opération | Temps |
+|---|---|
+| Démarrage du cœur (état prêt) | 1 ms ; 3,1 s une seule fois après un changement des règles de l'index (reconstruction) |
+| Vue d'ensemble ; première page de la Bibliothèque ; des notes | 19 ms ; 3 ms ; 4 ms |
+| Contrôle d'intégrité | 0,76 s |
+| Sauvegarde (182 Mo) | 1,8 s, soit 103 Mo/s (**4,8 s avant optimisation**, voir ci-dessous) |
+| Vérification de la sauvegarde | 1,5 s (≈ 120 Mo/s) |
+| Export complet | 0,2 à 1,5 s selon le cache disque (84 à 558 Mo/s) |
+| Reconstruction de l'index de recherche | 2,9 s |
+
+**Application native** (`scripts/measure-native-phase10.py`, binaire de production sous Xvfb) : fenêtre affichée
+en **0,5 s**, base vide comme base de 2 000 documents. Mémoire résidente du processus et de ceux qu'il lance :
+
+| Moment | Base vide | 2 000 documents, 3 000 notes |
+|---|---|---|
+| Vue d'ensemble | 625 Mo (cœur 185, WebKit 392, réseau 47) | 625 Mo (cœur 192, WebKit 385, réseau 48) |
+| Après Bibliothèque, Notes, graphe, recherche, Stockage | 702 Mo | 766 Mo |
+| Moteur de mémoire au travail (5 000 éléments, 210 s) | — | pic 771 Mo |
+| Après cinq tours des pages | 717 Mo (stable dès le 3e tour) | 845 Mo (+52, +12, +12, +8, +1 : stable) |
+
+- Aucune fuite : la mémoire se stabilise quand les mêmes pages sont rouvertes. Le cœur pèse environ 185 Mo même sur
+  une base vide (pile GTK/WebKit du processus principal) ; les données ajoutent environ 25 Mo au cœur et une
+  centaine de mégaoctets au processus web (listes et caches). Les listes sont paginées par 60 (« Afficher plus »).
+- **Optimisation retenue (mesurée)** : la base est compressée dans la sauvegarde au niveau le plus rapide :
+  1,8 s au lieu de 4,8 s pour 145 Mo, la base se réduisant 2,5 fois au lieu de 3,9 (archive de 182 Mo au lieu de
+  162). Aucune autre mesure ne justifiait d'optimisation.
+
 ## 14. Développement cloud et CI/CD
 
 - **Développement** : sessions Claude Code dans des conteneurs Linux éphémères. Le dépôt GitHub privé est la
@@ -728,8 +874,16 @@ Règle absolue : un test n'est déclaré réussi que s'il a été exécuté, et 
 - **`windows-build.yml`** (`windows-latest` ; implémenté en Phase 1) se déclenche à la demande, et sur
   `main` ou `phase/**` lorsque le côté natif ou les dépendances changent. `tauri build` produit un MSI et un
   installateur NSIS (`setup.exe`). Un test de fumée lance l'application, vérifie qu'elle reste active
-  20 secondes et capture l'écran (rendu WebView2 réel). Installateurs et capture sont téléchargeables en
-  artefacts. La signature de code et la publication sur tags `v*` relèvent de la Phase 10.
+  20 secondes et capture l'écran (rendu WebView2 réel). Depuis la Phase 10, chaque installateur est aussi
+  **installé en silence, lancé puis désinstallé** : NSIS pour l'utilisateur courant (sans droits
+  d'administrateur), MSI pour la machine ; l'application installée doit démarrer, le programme doit disparaître
+  à la désinstallation, et le dossier de données (avec un fichier de l'utilisateur) doit rester intact.
+  Le dossier d'installation du MSI est lu dans le journal de Windows Installer (`INSTALLDIR`) : les
+  installateurs de Tauri reprennent le dossier d'une installation précédente enregistré dans le registre, que la
+  désinstallation de NSIS conserve (vérifié : le MSI s'installe alors dans `%LOCALAPPDATA%\ARCHIVE`).
+  Installateurs et capture sont téléchargeables en artefacts. Métadonnées : éditeur, copyright, catégorie,
+  descriptions, icônes ; NSIS en français et en anglais, WiX en `fr-FR`. La signature de code attend un
+  certificat (action du porteur du projet) ; aucune publication automatique n'est faite.
 - **Conteneur** : les dépendances système (audit §4) sont réinstallées par le script de configuration de
   l'environnement cloud.
 
@@ -757,6 +911,19 @@ Phase 1  Fondation : shell, design system, i18n, routage, CI
 | Signature de marque en interface française | garder « Everything you know. Nothing forgotten. » ou traduire (« Tout ce que vous savez. Rien d'oublié. ») | garder l'anglais comme signature, traduire le texte explicatif | Phase 1, **validation du porteur** |
 | Signature de code Windows | certificat OV/EV, service de signature cloud, ou aucune (avertissement SmartScreen) | à arbitrer selon la diffusion visée | Phase 10, **décision du porteur** |
 | Passage à TypeScript 7 | dès que `typescript-eslint` le supporte | réévaluer à chaque phase | continu |
+
+### Décisions prises en Phase 10
+
+| Décision | Justification |
+|---|---|
+| Sauvegarde = ZIP ouvert (manifeste, instantané `VACUUM INTO`, copies, SHA-256), restauration appliquée au démarrage avant l'ouverture de la base | Lisible et vérifiable sans ARCHIVE ; aucun fichier ouvert ni verrou Windows pendant le remplacement ; détails en §7.1 |
+| Données remplacées par une restauration et fichiers orphelins mis de côté, jamais supprimés | Spec : ne jamais supprimer silencieusement des données de l'utilisateur |
+| Contrôle d'intégrité sur une connexion neuve | Le contrôle FTS5 d'une connexion de lecture ancienne signalait à tort un index endommagé (§7.2) |
+| Taille du texte par la taille de police de la racine (100, 112,5 ou 125 %) | Spec §15.2 : « personnalisation limitée sans briser la charte » ; tout est en `rem`, donc les proportions, les couleurs et la typographie restent celles du design system. Vérifié à 125 % à la taille minimale de la fenêtre (audit visuel) |
+| Pas de thème clair ni de couleur d'accent au choix dans cette version | Spec §15.2 : Dark Obsidian est le thème initial, les autres thèmes sont « futurs » ; changer l'accent toucherait la charte (Archive Amber est l'accent de marque) |
+| Espace par défaut : destination des contenus créés hors d'un espace | Comme le « carnet par défaut » des outils de notes ; un espace archivé ou supprimé est ignoré (à la lecture par le cœur et par l'interface) plutôt que de bloquer un import |
+| Confirmations masquables, jamais les erreurs ni les avertissements ; notifications « essentielles » toujours montrées | Une confirmation répète ce que l'écran montre déjà ; la notification de restauration et le dossier des fichiers mis de côté ne figurent nulle part ailleurs |
+| Notifications « jusqu'à leur fermeture » | WCAG 2.2.1 (délais réglables) : un message qui disparaît seul doit pouvoir rester |
 
 ### Décisions prises en Phase 9
 

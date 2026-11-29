@@ -25,6 +25,16 @@ pub struct FileStore {
     tmp_dir: PathBuf,
 }
 
+/// A file found in managed storage.
+#[derive(Debug, Clone)]
+pub struct ManagedFile {
+    pub name: String,
+    pub shard: String,
+    pub path: PathBuf,
+    pub size: u64,
+    pub modified: Option<std::time::SystemTime>,
+}
+
 /// Result of a copy into managed storage.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct StoredFile {
@@ -150,6 +160,86 @@ impl FileStore {
             size,
             sha256: hex::encode(hasher.finalize()),
         })
+    }
+
+    /// Puts back the managed copy `stored_filename` from `source`, only if `source` has the same content
+    /// (`expected_sha256`): the copy is written aside, checked, then moved in place, replacing a damaged copy.
+    /// Returns false, changing nothing, when the content differs. The source is opened read-only.
+    pub fn restore_copy(
+        &self,
+        source: &Path,
+        stored_filename: &str,
+        expected_sha256: &str,
+    ) -> AppResult<bool> {
+        let target = self.path_for(stored_filename)?;
+        if !fs::metadata(source)?.is_file() {
+            return Err(AppError::InvalidInput(
+                "the selected item is not a file".to_owned(),
+            ));
+        }
+        fs::create_dir_all(&self.tmp_dir)?;
+        let mut temporary = TemporaryFile {
+            path: self.tmp_dir.join(format!("{stored_filename}.restore.part")),
+            keep: false,
+        };
+        let mut reader = BufReader::with_capacity(COPY_BUFFER, File::open(source)?);
+        let mut writer = OpenOptions::new()
+            .write(true)
+            .create(true)
+            .truncate(true)
+            .open(&temporary.path)?;
+        let mut hasher = Sha256::new();
+        let mut buffer = vec![0_u8; COPY_BUFFER];
+        loop {
+            let read = reader.read(&mut buffer)?;
+            if read == 0 {
+                break;
+            }
+            let chunk = buffer.get(..read).unwrap_or_default();
+            hasher.update(chunk);
+            writer.write_all(chunk)?;
+        }
+        writer.sync_all()?;
+        drop(writer);
+        if hex::encode(hasher.finalize()) != expected_sha256 {
+            return Ok(false);
+        }
+        if let Some(parent) = target.parent() {
+            fs::create_dir_all(parent)?;
+        }
+        fs::rename(&temporary.path, &target)?;
+        temporary.keep = true;
+        Ok(true)
+    }
+
+    /// The files of managed storage (`<shard>/<name>`): name, path, size and last modification.
+    pub fn managed_files(&self) -> AppResult<Vec<ManagedFile>> {
+        let mut files = Vec::new();
+        let shards = match fs::read_dir(&self.files_dir) {
+            Ok(shards) => shards,
+            Err(error) if error.kind() == std::io::ErrorKind::NotFound => return Ok(files),
+            Err(error) => return Err(error.into()),
+        };
+        for shard in shards {
+            let shard = shard?;
+            if !shard.file_type()?.is_dir() {
+                continue;
+            }
+            for entry in fs::read_dir(shard.path())? {
+                let entry = entry?;
+                let metadata = entry.metadata()?;
+                if metadata.is_file() {
+                    files.push(ManagedFile {
+                        name: entry.file_name().to_string_lossy().into_owned(),
+                        shard: shard.file_name().to_string_lossy().into_owned(),
+                        path: entry.path(),
+                        size: metadata.len(),
+                        modified: metadata.modified().ok(),
+                    });
+                }
+            }
+        }
+        Ok(files)
     }
 
     /// Deletes a managed copy. Returns false if it did not exist. Never touches files outside storage.

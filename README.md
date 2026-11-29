@@ -17,16 +17,22 @@ informations s'organisent selon leur contenu, leurs relations et leur contexte.
 
 ## État du projet
 
-**Phases 1 à 9 implémentées** : fondation et design system, base de données et stockage local, vue d'ensemble
-et espaces de travail, Bibliothèque, Notes, recherche, moteur de mémoire, graphe de connaissances et chronologie,
-assistant IA facultatif (Anthropic, OpenAI ou Google Gemini, avec votre propre clé).
+**Les dix phases du cahier des charges sont implémentées** : fondation et design system, base de données et
+stockage local, vue d'ensemble et espaces de travail, Bibliothèque, Notes, recherche, moteur de mémoire, graphe de
+connaissances et chronologie, assistant IA facultatif (Anthropic, OpenAI ou Google Gemini, avec votre propre clé),
+puis sauvegarde, restauration, export, contrôle d'intégrité, paramètres et installateurs Windows.
+
 On y importe ses documents (PDF, Word, texte, Markdown, CSV, JSON, images) sans jamais toucher aux originaux, on y
 rédige des notes riches, reliées entre elles et aux documents, et on retrouve tout avec `Ctrl+K`. En arrière-plan,
 sur l'appareil et sans IA, ARCHIVE décrit chaque contenu, en dégage les termes caractéristiques et suggère des
 relations entre documents et notes, avec leur justification : rien n'est retenu sans l'accord de l'utilisateur. Le
-graphe dessine ces relations et les liens des notes, et la chronologie retrace l'activité, jour par jour. Les
-modules suivants (assistant IA, sauvegarde…) arrivent phase par phase ; en attendant, leurs écrans affichent un état
-vide honnête, sans contenu simulé.
+graphe dessine ces relations et les liens des notes, et la chronologie retrace l'activité, jour par jour.
+L'assistant IA répond à partir des seules sources que vous partagez, avec des citations vérifiées. Une sauvegarde
+complète (ZIP vérifiable, sans aucune clé) se crée et se restaure depuis Paramètres › Stockage, et toute la base
+s'exporte dans des formats lisibles sans ARCHIVE.
+
+Le **[guide d'utilisation](USER_GUIDE.md)** explique chaque fonction ; une version courte est dans l'application
+(page Aide).
 
 Le développement suit 11 phases séquentielles (0 à 10), décrites dans le [cahier des charges](docs/SPECIFICATION.md).
 L'avancement détaillé se trouve dans [DEVELOPMENT_PROGRESS.md](DEVELOPMENT_PROGRESS.md).
@@ -39,9 +45,11 @@ L'avancement détaillé se trouve dans [DEVELOPMENT_PROGRESS.md](DEVELOPMENT_PRO
 
 ![Le graphe de connaissances, avec les détails d'une note](docs/screenshots/phase-8/graph-selection.png)
 
+![Les sauvegardes, vérifiées et restaurables, dans Paramètres › Stockage](docs/screenshots/phase-10/sauvegardes.png)
+
 D'autres captures sont dans [docs/screenshots](docs/screenshots), rangées par phase.
 
-## Fonctionnalités prévues
+## Fonctionnalités
 
 | Module | Phase |
 |---|---|
@@ -54,7 +62,7 @@ D'autres captures sont dans [docs/screenshots](docs/screenshots), rangées par p
 | Moteur de mémoire : file de traitement, relations, provenance | 7 |
 | Graphe de connaissances et chronologie | 8 |
 | Assistant IA multi-fournisseur, avec citations | 9 |
-| Sauvegarde, restauration, export, installateur Windows | 10 |
+| Sauvegarde, restauration, export, contrôle d'intégrité, paramètres, installateurs Windows | 10 |
 
 ## Stack technique
 
@@ -63,7 +71,8 @@ d3-force (graphe en SVG) · Lucide. Le détail et les justifications sont dans [
 
 ## Prérequis
 
-**Pour utiliser l'application** (dès qu'un installateur existera) : Windows 11, avec WebView2, présent par défaut.
+**Pour utiliser l'application** : Windows 10 (1809 ou plus récent) ou Windows 11, 64 bits, avec WebView2 (présent
+par défaut sur Windows 11 et sur Windows 10 à jour ; sinon l'installateur le télécharge).
 
 **Pour développer** :
 - Node.js ≥ 22.12 et npm
@@ -71,17 +80,27 @@ d3-force (graphe en SVG) · Lucide. Le détail et les justifications sont dans [
 - Les [prérequis système de Tauri 2](https://v2.tauri.app/start/prerequisites/) de la plateforme. Sous
   Linux, la liste des paquets est dans [docs/ENVIRONMENT_AUDIT.md](docs/ENVIRONMENT_AUDIT.md), §4.
 
-Le développement se fait entièrement dans des sessions cloud. Les installateurs Windows seront produits par
+Le développement se fait entièrement dans des sessions cloud. Les installateurs Windows sont produits par
 GitHub Actions : aucune machine locale n'est nécessaire pour compiler.
 
 ## Installation et commandes
 
 ### Obtenir l'application Windows sans rien compiler
 
-Chaque build Windows de la CI (workflow **Windows build**, onglet *Actions* du dépôt) publie en artefact un
-installateur NSIS (`ARCHIVE_x.y.z_x64-setup.exe`) et un installateur MSI. L'application n'est pas encore
-signée : Windows SmartScreen peut afficher un avertissement à l'installation (la signature est traitée en
-Phase 10).
+1. Onglet *Actions* du dépôt → workflow **Windows build** → dernière exécution réussie de la branche `main`.
+2. Télécharger l'artefact `archive-windows-installers-…` et le décompresser.
+3. Lancer **`ARCHIVE_x.y.z_x64-setup.exe`** (installation pour l'utilisateur courant, sans droits
+   d'administrateur) ou le **`.msi`** (installation pour tous les utilisateurs, droits d'administrateur requis).
+
+Chaque build vérifie sur Windows l'installation, le démarrage de l'application installée et la désinstallation.
+
+**Avertissement SmartScreen** : l'application n'est pas encore signée (il faut un certificat de signature de
+code, voir les actions en attente dans [DEVELOPMENT_PROGRESS.md](DEVELOPMENT_PROGRESS.md)). Windows peut afficher
+« Windows a protégé votre ordinateur » : *Informations complémentaires* → *Exécuter quand même*.
+
+**Désinstaller** : Paramètres de Windows → Applications → ARCHIVE → Désinstaller. Vos données ne sont **jamais**
+supprimées par la désinstallation : elles restent dans `%LOCALAPPDATA%\io.github.lebendo91.archive`. Pour tout
+effacer, faites d'abord une sauvegarde (Paramètres › Stockage), puis supprimez ce dossier vous-même.
 
 ### Développer
 
@@ -104,7 +123,7 @@ npm run tauri dev
 | `npm run test:visual` | Captures d'audit visuel à trois résolutions, dans `visual-audit/` |
 | `npm run test:perf` | Mesures indicatives du graphe dans Chromium (disposition, affichage, zoom) |
 | `cargo fmt --check` · `cargo clippy --all-targets -- -D warnings` · `cargo test` | Contrôles du cœur natif (dossier `src-tauri/`) |
-| `python3 scripts/validate-native-phaseN.py` | Validation de l'application de production réelle sous Xvfb (après `npm run tauri build -- --no-bundle`) |
+| `python3 scripts/validate-native-phaseN.py` · `python3 scripts/validate-native-settings.py` | Validation de l'application de production réelle sous Xvfb (après `npm run tauri build -- --no-bundle`) |
 | `python3 scripts/make-library-fixtures.py` | Régénère les fichiers de test de la Bibliothèque (`tests/fixtures/library/`) |
 
 La galerie du design system est accessible en développement à l'adresse `#/dev/ui`.
@@ -129,6 +148,7 @@ archive/
 ├── DEVELOPMENT_PROGRESS.md    # Suivi de développement et prochaine action
 ├── CHANGELOG.md               # Journal des changements
 ├── CLAUDE.md                  # Consignes de reprise pour les sessions Claude Code
+├── USER_GUIDE.md              # Guide d'utilisation
 └── README.md
 ```
 

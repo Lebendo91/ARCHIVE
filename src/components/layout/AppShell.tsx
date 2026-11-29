@@ -1,5 +1,6 @@
 import { useEffect, useRef } from 'react';
 import { Outlet, useLocation, useNavigate } from 'react-router';
+import { rememberPage } from '@/app/startup';
 import { useDesktopBehavior } from '@/app/shortcuts/useDesktopBehavior';
 import { useGlobalShortcuts } from '@/app/shortcuts/useGlobalShortcuts';
 import { ResourceDialogs } from '@/components/resources/ResourceDialogs';
@@ -12,9 +13,12 @@ import { useI18n } from '@/i18n';
 import { ImportController } from '@/modules/library/ImportController';
 import { usePdfExtraction } from '@/modules/library/usePdfExtraction';
 import { useMemoryEvents } from '@/modules/memory/useMemoryEvents';
+import { useRestoreNotice } from '@/modules/settings/useRestoreNotice';
 import { useStartImport } from '@/modules/library/useStartImport';
 import { useCreateNote } from '@/modules/notes/useCreateNote';
+import { useDefaultWorkspace } from '@/modules/workspaces/useDefaultWorkspace';
 import { WorkspaceDialogs } from '@/modules/workspaces/WorkspaceDialogs';
+import { useImportStore } from '@/stores/imports';
 import { workspaceDialogs } from '@/stores/workspaceDialogs';
 import { RouteAnnouncer } from './RouteAnnouncer';
 import { Sidebar } from './Sidebar';
@@ -22,12 +26,30 @@ import { Topbar } from './Topbar';
 
 /** Application frame: sidebar, top bar and the scrollable content area (specification §3.2). */
 export function AppShell() {
+  useRestoreNotice();
   const { t } = useI18n();
   const navigate = useNavigate();
-  const { pathname } = useLocation();
+  const { pathname, search } = useLocation();
   const mainRef = useRef<HTMLElement>(null);
   const startImport = useStartImport();
   const createNote = useCreateNote();
+  const defaultWorkspace = useDefaultWorkspace();
+
+  // The page shown, for the “last page” startup choice.
+  useEffect(() => {
+    rememberPage(`${pathname}${search}`);
+  }, [pathname, search]);
+
+  // Imports started outside a workspace go to the default workspace, if the settings name one.
+  useEffect(() => {
+    useImportStore
+      .getState()
+      .setDefaultContext(
+        defaultWorkspace
+          ? { target: { workspaceId: defaultWorkspace.id }, label: defaultWorkspace.name }
+          : null,
+      );
+  }, [defaultWorkspace]);
 
   useGlobalShortcuts({
     openSearch: () => {

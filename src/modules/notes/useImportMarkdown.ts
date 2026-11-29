@@ -6,7 +6,7 @@ import { createNote, pickMarkdownFiles } from '@/services/notes';
 import { refreshNoteViews } from '@/services/queries';
 import { toast } from '@/stores/toasts';
 import { markdownToNote } from './markdown';
-import type { NoteTarget } from './useCreateNote';
+import { useNoteTarget, type NoteTarget } from './useCreateNote';
 
 /**
  * Markdown files → notes (spec §8.5): the core reads the files chosen in its picker, the interface converts
@@ -15,8 +15,10 @@ import type { NoteTarget } from './useCreateNote';
 export function useImportMarkdown(): (target?: NoteTarget) => Promise<void> {
   const { t, tCount } = useI18n();
   const client = useQueryClient();
+  const resolve = useNoteTarget();
   return useCallback(
-    async (target: NoteTarget = {}) => {
+    async (requested: NoteTarget = {}) => {
+      const target = resolve(requested);
       try {
         const files = await pickMarkdownFiles();
         if (!files) {
@@ -61,6 +63,6 @@ export function useImportMarkdown(): (target?: NoteTarget) => Promise<void> {
         toast.error(t(errorMessageKey(error)));
       }
     },
-    [client, t, tCount],
+    [client, resolve, t, tCount],
   );
 }

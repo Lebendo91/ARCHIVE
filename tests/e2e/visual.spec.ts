@@ -684,6 +684,220 @@ test.describe('@visual screenshots', () => {
       await page.screenshot({ path: `visual-audit/${size}/phase8-graph-empty.png` });
     });
 
+    test(`backups at ${size}`, async ({ page }) => {
+      await page.setViewportSize(viewport);
+      const contents = {
+        documents: 128,
+        notes: 46,
+        workspaces: 4,
+        tags: 12,
+        relations: 87,
+        conversations: 3,
+        files: 128,
+      };
+      const backup = (id: string, path: string, daysAgo: number) => ({
+        id,
+        path,
+        createdAt: Date.UTC(2026, 10, 22, 12, 0) - daysAgo * 86_400_000,
+        sizeBytes: 734_003_200 - daysAgo * 1_048_576,
+        schemaVersion: 5,
+        appVersion: '0.1.0',
+        contents,
+        verifiedAt: null,
+        valid: null,
+        available: true,
+      });
+      const verified = {
+        ...backup(
+          '0b9c1d2e-3f40-4a5b-8c6d-7e8f9a0b1c2d',
+          'D:\\Sauvegardes\\ARCHIVE-sauvegarde-2026-11-22-1200.zip',
+          0,
+        ),
+        valid: true,
+        verifiedAt: Date.UTC(2026, 10, 22, 12, 5),
+      };
+      const altered = backup(
+        '1c2d3e4f-5061-4728-9a3b-4c5d6e7f8091',
+        'D:\\Sauvegardes\\ARCHIVE-sauvegarde-2026-11-15-1200.zip',
+        7,
+      );
+      const missing = {
+        ...backup(
+          '2d3e4f50-6172-4839-8b4c-5d6e7f809102',
+          'E:\\Clé USB\\ARCHIVE-sauvegarde-2026-11-01-1200.zip',
+          21,
+        ),
+        available: false,
+      };
+      await seedCore(page, {
+        backups: [verified, altered, missing],
+        backupChecks: {
+          [altered.id]: {
+            summary: {
+              appVersion: altered.appVersion,
+              schemaVersion: altered.schemaVersion,
+              createdAt: altered.createdAt,
+              contents,
+              sizeBytes: altered.sizeBytes,
+            },
+            problems: [
+              {
+                kind: 'altered',
+                name: 'files/91/1c2d3e4f-5061-4728-9a3b-4c5d6e7f8091.pdf',
+              },
+            ],
+          },
+        },
+      });
+      const shot = async (name: string, fullPage = false) => {
+        await waitForFonts(page);
+        await page.mouse.move(0, viewport.height - 1);
+        await page.screenshot({ path: `visual-audit/${size}/phase10-${name}.png`, fullPage });
+      };
+      await page.goto('/#/settings/storage');
+      const history = page.getByRole('list', { name: 'Historique' });
+      await history.scrollIntoViewIfNeeded();
+      await expect(history.getByText('Introuvable')).toBeVisible();
+      await history.getByRole('listitem').nth(1).getByRole('button', { name: 'Vérifier' }).click();
+      await expect(page.getByText(/La sauvegarde du .* ne peut pas être restaurée/)).toBeVisible();
+      await page.getByRole('heading', { name: 'Sauvegardes', level: 3 }).scrollIntoViewIfNeeded();
+      await shot('backups');
+      await history
+        .getByRole('listitem')
+        .first()
+        .getByRole('button', { name: 'Restaurer…' })
+        .click();
+      await expect(page.getByRole('dialog')).toBeVisible();
+      await shot('restore-confirmation');
+    });
+
+    test(`export at ${size}`, async ({ page }) => {
+      await page.setViewportSize(viewport);
+      const electronics = seedWorkspace('Électronique', { color: 'blue', icon: 'cpu' });
+      const lost = seedDocument('schema-montage.png', {
+        title: 'Schéma du montage',
+        workspaceId: electronics.workspace.id,
+      });
+      await seedCore(page, {
+        workspaces: [electronics],
+        documents: [
+          seedDocument('cours-ne555.pdf', { workspaceId: electronics.workspace.id }),
+          lost,
+        ],
+        missingFiles: [lost.document.id],
+        exportFolders: ['D:\\Exports'],
+      });
+      await page.goto('/#/settings/storage');
+      await page.getByRole('combobox', { name: 'Contenu de l’export' }).selectOption({
+        label: 'Électronique',
+      });
+      await page.getByRole('button', { name: 'Exporter…' }).click();
+      await expect(page.getByRole('alert')).toContainText('n’a pas été exporté');
+      await page.getByRole('button', { name: 'Afficher le dossier' }).scrollIntoViewIfNeeded();
+      await waitForFonts(page);
+      await page.mouse.move(0, viewport.height - 1);
+      await page.screenshot({ path: `visual-audit/${size}/phase10-export.png` });
+    });
+
+    test(`integrity at ${size}`, async ({ page }) => {
+      await page.setViewportSize(viewport);
+      const lost = seedDocument('fiche-ne555.pdf', { title: 'Fiche du NE555' });
+      const altered = seedDocument('schema-montage.png', { title: 'Schéma du montage' });
+      await seedCore(page, {
+        documents: [lost, altered],
+        integrityProblems: [
+          {
+            kind: 'missing_file',
+            documentId: lost.document.id,
+            title: 'Fiche du NE555',
+            inTrash: false,
+          },
+          {
+            kind: 'altered_file',
+            documentId: altered.document.id,
+            title: 'Schéma du montage',
+            inTrash: true,
+          },
+          { kind: 'unreferenced_files', count: 3, bytes: 2_516_582 },
+          { kind: 'search_index', missing: 4, stale: 1 },
+          {
+            kind: 'database_damaged',
+            detail: '*** in database main ***\nTree 12 page 345 cell 2: invalid page number 9999',
+          },
+        ],
+      });
+      await page.goto('/#/settings/storage');
+      await page.getByRole('button', { name: 'Vérifier l’intégrité' }).click();
+      await expect(page.getByText('Détail technique')).toBeVisible();
+      await page.getByText('Détail technique').click();
+      await page.getByText(/^Vérification effectuée le/).scrollIntoViewIfNeeded();
+      await waitForFonts(page);
+      await page.mouse.move(0, viewport.height - 1);
+      await page.screenshot({ path: `visual-audit/${size}/phase10-integrity.png` });
+    });
+
+    test(`settings at ${size}`, async ({ page }) => {
+      // Tall enough for the whole page: the content scrolls inside the window, not the document.
+      await page.setViewportSize({ width: viewport.width, height: 1500 });
+      await seedCore(page, libraryState().state);
+      const shot = async (name: string) => {
+        // The confirmations would hide part of the page: closed one by one (each closes the next one up).
+        const closeButtons = page.getByRole('button', { name: 'Fermer la notification' });
+        while ((await closeButtons.count()) > 0) {
+          await closeButtons
+            .first()
+            .click({ timeout: 2_000 })
+            .catch(() => undefined);
+        }
+        await expect(closeButtons).toHaveCount(0);
+        await waitForFonts(page);
+        await page.mouse.move(0, 1499);
+        await page.screenshot({ path: `visual-audit/${size}/phase10-settings-${name}.png` });
+      };
+      await page.goto('/#/settings');
+      await page.getByRole('radio', { name: /Dernière page consultée/ }).check();
+      await page.getByRole('radio', { name: /Prolongée/ }).check();
+      await page
+        .getByRole('combobox', { name: 'Espace de travail par défaut' })
+        .selectOption({ label: 'Électronique' });
+      await expect(page.getByRole('radio', { name: /Prolongée/ })).toBeChecked();
+      await shot('general');
+      await page.goto('/#/settings/appearance');
+      await expect(page.getByRole('heading', { level: 1, name: 'Apparence' })).toBeVisible();
+      await shot('appearance');
+    });
+
+    test(`larger text at ${size}`, async ({ page }) => {
+      await page.setViewportSize(viewport);
+      // The largest text size: the whole interface grows by a quarter (Settings › Appearance).
+      await page.addInitScript(() => {
+        sessionStorage.setItem(
+          'archive-e2e-settings',
+          JSON.stringify({ language: 'fr', textSize: 'larger' }),
+        );
+      });
+      await seedCore(page, libraryState().state);
+      const shot = async (name: string) => {
+        await expect(page.locator('html')).toHaveCSS('font-size', '20px');
+        await waitForFonts(page);
+        await page.mouse.move(0, viewport.height - 1);
+        await page.screenshot({ path: `visual-audit/${size}/phase10-larger-${name}.png` });
+      };
+      await page.goto('/');
+      await expect(page.getByRole('heading', { level: 1 })).toHaveText('Vue d’ensemble');
+      await shot('overview');
+      await page.goto('/#/library');
+      await expect(page.getByRole('status').filter({ hasText: '7 documents' })).toBeVisible();
+      await shot('library');
+      await page.getByRole('link', { name: 'Fiche technique NE555' }).first().click();
+      await expect(page.getByRole('img', { name: /Page 1 sur 2/ })).toBeVisible();
+      await expect(page.getByText('Chargement du PDF…')).toHaveCount(0);
+      await shot('document');
+      await page.goto('/#/settings');
+      await expect(page.getByRole('heading', { level: 1, name: 'Général' })).toBeVisible();
+      await shot('settings');
+    });
+
     test(`first run at ${size}`, async ({ page }) => {
       await page.setViewportSize(viewport);
       await page.goto('/');

@@ -1,4 +1,10 @@
 import type { AiProviderView } from '../types/bindings/AiProviderView';
+import type { BackupCheck } from '../types/bindings/BackupCheck';
+import type { BackupRecord } from '../types/bindings/BackupRecord';
+import type { ExportScope } from '../types/bindings/ExportScope';
+import type { IntegrityProblem } from '../types/bindings/IntegrityProblem';
+import type { IntegrityReport } from '../types/bindings/IntegrityReport';
+import type { ExportSummary } from '../types/bindings/ExportSummary';
 import type { ConceptMention } from '../types/bindings/ConceptMention';
 import type { AnswerDetails } from '../types/bindings/AnswerDetails';
 import type { AssistantEvent } from '../types/bindings/AssistantEvent';
@@ -152,6 +158,29 @@ export interface CoreDoubleState {
   >;
   /** Concepts recorded for an item, by `kind:id`. */
   concepts: Record<string, ConceptMention[]>;
+  /** History of the backups. */
+  backups: BackupRecord[];
+  /** What the verification of a backup finds, by id: a valid backup when not given. */
+  backupChecks: Record<string, BackupCheck>;
+  /** The backup whose restoration was prepared (the real core then restarts). */
+  restoredBackup: string | null;
+  /** Backup files the next file pickers return, with what their verification finds. */
+  backupPicks: { path: string; check: BackupCheck }[];
+  /** What the next folder dialogs of an export return: a folder, or `null` when cancelled. */
+  exportFolders: (string | null)[];
+  /** The exports of data written, with what the interface sent to the core. */
+  dataExports: {
+    scope: ExportScope;
+    markdown: Record<string, string>;
+    untitled: string;
+    folder: string;
+  }[];
+  /** Documents whose managed copy is missing (by id). */
+  missingFiles: string[];
+  /** What the integrity check finds until it is repaired. */
+  integrityProblems: IntegrityProblem[];
+  /** What the next file dialogs of « Find the file » return: the same file, another one, or cancelled. */
+  relinkPicks: ('same' | 'other' | null)[];
 }
 
 /** An answer a provider writes in the double: its pieces, and how it ends. */
@@ -256,6 +285,15 @@ export function createCoreDouble(
     aiSent: initial?.aiSent ?? [],
     aiConceptReplies: initial?.aiConceptReplies ?? {},
     concepts: initial?.concepts ?? {},
+    backups: initial?.backups ?? [],
+    backupChecks: initial?.backupChecks ?? {},
+    restoredBackup: initial?.restoredBackup ?? null,
+    backupPicks: initial?.backupPicks ?? [],
+    exportFolders: initial?.exportFolders ?? [],
+    dataExports: initial?.dataExports ?? [],
+    missingFiles: initial?.missingFiles ?? [],
+    integrityProblems: initial?.integrityProblems ?? [],
+    relinkPicks: initial?.relinkPicks ?? [],
   };
 
   const fail = (code: string, message: string): never => {
@@ -2645,6 +2683,231 @@ export function createCoreDouble(
       }
       state.openedUrls.push(url);
       return changed(null);
+    },
+    // --- Backups (src-tauri/src/backup): files on disk the double only describes ------------------------
+    backup_overview: () => {
+      const backups = [...state.backups].sort((a, b) => b.createdAt - a.createdAt);
+      const last = backups[0];
+      return {
+        backups: structuredClone(backups),
+        lastBackupAt: last?.createdAt ?? null,
+        location: last ? last.path.slice(0, last.path.lastIndexOf('\\')) : null,
+      };
+    },
+    backup_create: (args) => {
+      const channel = args?.onProgress as { onmessage?: (event: unknown) => void } | undefined;
+      const files = state.documents.length;
+      for (let done = 1; done <= files + 1; done += 1) {
+        channel?.onmessage?.({ done, total: files + 1 });
+      }
+      const at = Date.now();
+      const record: BackupRecord = {
+        id: crypto.randomUUID(),
+        path: `C:\\Users\\Alice\\Documents\\ARCHIVE-sauvegarde-${String(at)}.zip`,
+        createdAt: at,
+        sizeBytes: 1_048_576 + files * 250_000,
+        schemaVersion: 5,
+        appVersion: '0.1.0',
+        contents: {
+          documents: state.documents.filter((entry) => entry.document.deletedAt === null).length,
+          notes: state.notes.filter((entry) => entry.note.deletedAt === null).length,
+          workspaces: state.workspaces.length,
+          tags: state.tags.length,
+          relations: state.relations.length,
+          conversations: state.conversations.length,
+          files,
+        },
+        verifiedAt: null,
+        valid: null,
+        available: true,
+      };
+      state.backups.push(record);
+      return changed(structuredClone(record));
+    },
+    backup_verify: (args) => {
+      const record =
+        state.backups.find((candidate) => candidate.id === args?.id) ??
+        fail('not_found', 'backup not found');
+      const check: BackupCheck = state.backupChecks[record.id] ?? {
+        summary: {
+          appVersion: record.appVersion,
+          schemaVersion: record.schemaVersion,
+          createdAt: record.createdAt,
+          contents: record.contents,
+          sizeBytes: record.sizeBytes,
+        },
+        problems: [],
+      };
+      record.verifiedAt = Date.now();
+      record.valid = check.problems.length === 0;
+      return changed(structuredClone(check));
+    },
+    backup_open_file: () => {
+      const pick = state.backupPicks.shift();
+      if (!pick) {
+        return changed(null); // dialog cancelled
+      }
+      const { summary, problems } = pick.check;
+      if (summary === null) {
+        return changed([null, structuredClone(pick.check)]);
+      }
+      // Remembered by its path, as the core does.
+      const existing = state.backups.find((candidate) => candidate.path === pick.path);
+      const record: BackupRecord = {
+        id: existing?.id ?? crypto.randomUUID(),
+        path: pick.path,
+        createdAt: summary.createdAt,
+        sizeBytes: summary.sizeBytes,
+        schemaVersion: summary.schemaVersion,
+        appVersion: summary.appVersion,
+        contents: summary.contents,
+        verifiedAt: Date.now(),
+        valid: problems.length === 0,
+        available: true,
+      };
+      state.backups = [...state.backups.filter((candidate) => candidate !== existing), record];
+      return changed([structuredClone(record), structuredClone(pick.check)]);
+    },
+    backup_restore: (args) => {
+      const record =
+        state.backups.find((candidate) => candidate.id === args?.id) ??
+        fail('not_found', 'backup not found');
+      const check = state.backupChecks[record.id];
+      if (check && check.problems.length > 0) {
+        return changed(structuredClone(check));
+      }
+      // The core prepares the restoration and restarts ARCHIVE: the interface never gets an answer.
+      state.restoredBackup = record.id;
+      changed(null);
+      return new Promise<never>(() => undefined);
+    },
+    backup_forget: (args) => {
+      state.backups = state.backups.filter((candidate) => candidate.id !== args?.id);
+      return changed(null);
+    },
+    backup_reveal: () => null,
+    // --- Integrity (src-tauri/src/integrity): problems as seeded, removed by their repair -------------------
+    database_check_integrity: () => {
+      const report: IntegrityReport = {
+        ok: state.integrityProblems.length === 0,
+        checkedAt: Date.now(),
+        documents: state.documents.length,
+        problems: structuredClone(state.integrityProblems),
+      };
+      return report;
+    },
+    integrity_rebuild_search_index: () => {
+      state.integrityProblems = state.integrityProblems.filter(
+        (problem) => problem.kind !== 'search_index',
+      );
+      changed(null);
+      return (
+        state.documents.length + state.notes.length + state.workspaces.length + state.tags.length
+      );
+    },
+    integrity_set_aside_files: () => {
+      const leftovers = state.integrityProblems.find(
+        (problem) => problem.kind === 'unreferenced_files',
+      );
+      state.integrityProblems = state.integrityProblems.filter(
+        (problem) => problem.kind !== 'unreferenced_files',
+      );
+      changed(null);
+      return leftovers?.kind === 'unreferenced_files'
+        ? {
+            count: leftovers.count,
+            folder: `C:\\Users\\Alice\\AppData\\Local\\io.github.lebendo91.archive\\backups\\unreferenced-files-${String(Date.now())}`,
+          }
+        : { count: 0, folder: null };
+    },
+    documents_relink_file: (args) => {
+      const id = String(args?.id);
+      const pick = state.relinkPicks.shift() ?? null;
+      if (pick === null) {
+        return null; // dialog cancelled
+      }
+      if (pick === 'other') {
+        return false; // another file: nothing changes
+      }
+      state.integrityProblems = state.integrityProblems.filter(
+        (problem) =>
+          !(
+            (problem.kind === 'missing_file' || problem.kind === 'altered_file') &&
+            problem.documentId === id
+          ),
+      );
+      return changed(true);
+    },
+    // --- Export (src-tauri/src/export): the double records what would be written -------------------------
+    export_notes_source: (args) => {
+      const scope = args?.scope as ExportScope;
+      return structuredClone(
+        state.notes
+          .filter(
+            ({ note }) =>
+              note.deletedAt === null &&
+              note.contentFormat === 'tiptap-json' &&
+              (scope.kind === 'all' || note.workspaceId === scope.id),
+          )
+          .map(({ note }) => ({ id: note.id, content: note.content })),
+      );
+    },
+    export_create: (args) => {
+      const scope = args?.scope as ExportScope;
+      const picked = state.exportFolders.length > 0 ? state.exportFolders.shift() : undefined;
+      if (picked === null) {
+        return changed(null); // dialog cancelled
+      }
+      const workspace =
+        scope.kind === 'workspace'
+          ? (state.workspaces.find((entry) => entry.workspace.id === scope.id)?.workspace ??
+            fail('not_found', 'workspace not found'))
+          : null;
+      const inScope = (workspaceId: string | null) =>
+        workspace === null || workspaceId === workspace.id;
+      const documents = state.documents.filter(
+        ({ document }) => document.deletedAt === null && inScope(document.workspaceId),
+      );
+      const notes = state.notes.filter(
+        ({ note }) => note.deletedAt === null && inScope(note.workspaceId),
+      );
+      const exported = new Set([
+        ...documents.map(({ document }) => document.id),
+        ...notes.map(({ note }) => note.id),
+      ]);
+      const missing = documents.filter(({ document }) => state.missingFiles.includes(document.id));
+      const total = documents.length + notes.length + 1;
+      const channel = args?.onProgress as { onmessage?: (event: unknown) => void } | undefined;
+      for (let done = 1; done <= total; done += 1) {
+        channel?.onmessage?.({ done, total });
+      }
+      const stamp = new Date().toISOString().slice(0, 16).replace('T', '-').replace(':', '');
+      const folder = `${picked ?? 'C:\\Users\\Alice\\Documents'}\\ARCHIVE-export-${
+        workspace ? `${workspace.name}-` : ''
+      }${stamp}`;
+      state.dataExports.push({
+        scope,
+        markdown: args?.markdown as Record<string, string>,
+        untitled: String(args?.untitled),
+        folder,
+      });
+      const summary: ExportSummary = {
+        folder,
+        documents: documents.length - missing.length,
+        notes: notes.length,
+        workspaces: workspace ? 1 : state.workspaces.length,
+        relations: state.relations.filter(
+          (relation) => exported.has(relation.sourceId) && exported.has(relation.targetId),
+        ).length,
+        missingFiles: missing.map(({ document }) => document.title),
+      };
+      return changed(summary);
+    },
+    export_reveal: () => {
+      if (state.dataExports.length === 0) {
+        fail('not_found', 'no export yet');
+      }
+      return null;
     },
     memory_item: (args) => memoryItemOf(args?.kind as LinkKind, String(args?.id)),
     memory_extract_concepts: (args) => {

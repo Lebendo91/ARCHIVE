@@ -5,12 +5,12 @@
 
 ## Phase courante
 
-**Phase 9 — Assistant IA : terminée et validée localement** (branche `phase/9-assistant`) ; reste la CI sur la pull
-request, puis la fusion dans `main`. Ensuite : **Phase 10 — Sauvegarde, sécurité, optimisation et packaging**, tâche
-**10.1**. La Phase 8 a été fusionnée dans `main` par la pull request Lebendo91/ARCHIVE#5 le 2026-11-23 (commit
-`b5b73c1`, CI de `main` au vert : runs 45187531267 et 45187531587). Le porteur du projet a demandé l'enchaînement
-autonome des phases ; une reprise automatique est programmée après chaque réinitialisation de sa limite
-d'utilisation.
+**Les dix phases du cahier des charges sont terminées.** Phase 10 — Sauvegarde, sécurité, optimisation et
+packaging : **terminée et validée le 2026-11-29** (branche `phase/10-finalisation`, créée depuis `main` à `350bf83`,
+fusionnée dans `main` par pull request). La Phase 9 a été fusionnée dans `main` par la pull request Lebendo91/ARCHIVE#6 le
+2026-11-23 (commit `350bf83` ; CI de la pull request au vert : run 45254927340 ; CI de `main` au vert : runs
+45256167211 « CI » et 45256167237 « Windows build »). Le porteur du projet a demandé l'enchaînement autonome des
+phases ; une reprise automatique est programmée après chaque réinitialisation de sa limite d'utilisation.
 
 | Phase | Intitulé | Statut |
 |---|---|---|
@@ -23,8 +23,8 @@ d'utilisation.
 | 6 | Recherche intelligente | ✅ Terminée |
 | 7 | Moteur de mémoire | ✅ Terminée |
 | 8 | Graphe de connaissances et chronologie | ✅ Terminée |
-| 9 | Assistant IA | ✅ Terminée (fusion en attente de la CI) |
-| 10 | Sauvegarde, sécurité, optimisation et packaging | ▶ Prochaine |
+| 9 | Assistant IA | ✅ Terminée |
+| 10 | Sauvegarde, sécurité, optimisation et packaging | ✅ Terminée |
 
 ---
 
@@ -35,6 +35,281 @@ d'utilisation.
    (ARCHITECTURE §16).
 2. **Signature de marque** : garder « Everything you know. Nothing forgotten. » en anglais (choix actuel,
    affiché dans « À propos »), ou la traduire.
+3. **Signature de code** (avant une diffusion publique) : sans certificat, Windows SmartScreen avertit à
+   l'installation. Un certificat de signature de code (idéalement EV ou via Azure Trusted Signing) se branche par
+   `bundle.windows.certificateThumbprint` ou `signCommand` dans `src-tauri/tauri.conf.json` ; aucun secret ne doit
+   entrer dans le dépôt (secret GitHub Actions).
+4. **Licence** du produit : aucune n'est déclarée (pas de fichier `LICENSE`) ; à choisir avant diffusion
+   (commerciale ou libre), puis `bundle.license` / `licenseFile`.
+5. **Version de la première diffusion** (0.1.0 aujourd'hui) et, si souhaité, **page d'accueil** affichée par
+   Windows (`bundle.homepage`, l'adresse du dépôt contiendrait l'identifiant GitHub).
+
+---
+
+## Phase 10 — Sauvegarde, sécurité, optimisation et packaging (terminée le 2026-11-29)
+
+Livrable de la spec : **une application ARCHIVE stable et distribuable**. Les installateurs Windows sont construits,
+installés, lancés et désinstallés par la CI ; la diffusion publique attend les décisions du porteur du projet
+(identifiant d'application, signature de code, licence, version : actions en attente ci-dessus).
+
+### Tâches réalisées
+
+- [x] **10.1** Décisions : sauvegarde en ZIP ouvert (manifeste, instantané `VACUUM INTO`, copies, SHA-256, aucun
+      secret), restauration jamais sans vérification ni confirmation, appliquée au démarrage avant l'ouverture de la
+      base (ARCHITECTURE §7.1).
+- [x] **10.2** Sauvegarde et restauration : création avec progression, historique (schéma v5), vérification
+      stricte, fichier venu d'ailleurs, restauration confirmée avec redémarrage, données remplacées gardées dans
+      `backups/before-restore-…`, échec remis en place, notification au démarrage.
+- [x] **10.3** Export lisible sans ARCHIVE : fichiers d'origine, notes en Markdown, CSV protégés contre les
+      formules, `archive.json` ; toute la base ou un espace ; jamais dans les données d'ARCHIVE.
+- [x] **10.4** Intégrité des données et reprise après erreur : base, copies, fichiers orphelins, index ; réparations
+      sûres sur demande (rien n'est supprimé) ; contrôle sur une connexion neuve.
+- [x] **10.5** Revue de sécurité (ARCHITECTURE §12.1) : lecture bornée des sauvegardes et espace disque vérifié,
+      `freezePrototype`, 4 vulnérabilités transitives corrigées, audit des dépendances dans la CI.
+- [x] **10.6** Performances et mémoire (ARCHITECTURE §13.1) : mesures sur 2 000 documents et 3 000 notes, aucune
+      fuite, sauvegarde 2,7 fois plus rapide.
+- [x] **10.7** Packaging Windows : métadonnées, NSIS et MSI installés, lancés et désinstallés à chaque build, données
+      de l'utilisateur intactes.
+- [x] **10.8** Audit final : paramètres de la spec §15 (page de démarrage, espace par défaut, notifications, taille
+      du texte, animations), guide d'utilisation (Aide et `USER_GUIDE.md`), README, audit visuel complet.
+
+### Validation (critères de la spec §21, Phase 10)
+
+| Critère | Résultat | Preuve |
+|---|---|---|
+| Sauvegarde | ✅ | Tests Rust (contenu, empreintes, aucun secret, vérification stricte, archive hostile, espace insuffisant) ; unitaires et de bout en bout ; **natif** : vrai dialogue d'enregistrement GTK, ZIP contrôlé élément par élément, aucune clé |
+| Restauration | ✅ | Tests Rust (données gardées, restauration impossible sans effet, échec à mi-parcours tout remis en place) ; **natif** : restauration confirmée, **redémarrage réel** du binaire, données de la sauvegarde rétablies, données remplacées gardées, historique conservé |
+| Export | ✅ | Tests Rust (chemins, noms sûrs, CSV protégés, jamais dans les données) ; **natif** : vrai dialogue de dossier, fichiers identiques aux originaux, note convertie par la vraie WebView |
+| Validation des données | ✅ | Contrôle d'intégrité (10 tests Rust) ; **natif** : copie perdue retrouvée (un autre fichier refusé), fichier orphelin mis de côté, index reconstruit |
+| Revue de sécurité | ✅ | ARCHITECTURE §12.1 ; corrections (lecture bornée, espace disque, `freezePrototype`, dépendances) ; audit des dépendances dans la CI |
+| Améliorations de performance | ✅ | ARCHITECTURE §13.1 : mesures du cœur et du binaire sur 2 000 documents et 3 000 notes ; sauvegarde 2,7 fois plus rapide |
+| Optimisation de la mémoire | ✅ | Mémoire stable sur cinq tours des pages (aucune fuite), listes paginées ; aucune autre optimisation justifiée par les mesures |
+| Reprise après erreur | ✅ | Restauration remise en place après un échec, réparations guidées de l'intégrité, mode sans échec de la base, frontières d'erreur de l'interface |
+| Audit visuel final | ✅ | `npm run test:visual` : 60 scénarios, 336 captures aux trois tailles, relues sur planches contact sans régression ; texte à 125 % tenu à la taille minimale de la fenêtre |
+| Documentation | ✅ | `USER_GUIDE.md` (spec §24), guide dans la page Aide, README, ARCHITECTURE, CHANGELOG, ce suivi |
+| Packaging Windows | ✅ | Build Windows : NSIS et MSI installés, lancés, désinstallés, données intactes (runs 46198502402 et 46215993821) ; coffre d'identifiants réel testé |
+
+Les paramètres exigés par la spec §15 (démarrage, espace par défaut, notifications, taille du texte, animations)
+complètent le module 10 : tests Rust, unitaires, de bout en bout et **natif** (`validate-native-settings.py`).
+
+### Tests exécutés
+
+| Suite | Résultat |
+|---|---|
+| Rust (`cargo test`, Rust 1.100.1) | **376 réussis**, 4 ignorés (mesures de performance, lancées à la demande) ; `cargo clippy --all-targets -D warnings` et `cargo fmt --check` propres |
+| Unitaires (Vitest) | **216 réussis** (28 fichiers) |
+| De bout en bout (Playwright, axe-core) | **88 réussis**, dont 5 de la Phase 10 avec leurs audits d'accessibilité |
+| Validation native, Phase 10 (`scripts/validate-native-phase10.py`) | **39/39** sur le binaire final (commit `c2584b9`) : vrai dialogue d'enregistrement GTK, ZIP contrôlé sans clé, vérification, export, restauration avec redémarrage réel, réparations d'intégrité, journal sans erreur ni violation CSP |
+| Validation native, paramètres (`scripts/validate-native-settings.py`) | **12/12** : trois lancements réels, réglages enregistrés par le cœur, ouverture sur la Bibliothèque puis sur la dernière page en texte agrandi, note rangée dans l'espace par défaut |
+| Validations natives des phases 8 et 9 | **16/16** et **19/19** (relancées pendant la revue de sécurité, 10.5) |
+| Audit visuel (`npm run test:visual`) | 60 scénarios, 336 captures (1440×900, 1280×800, 1100×700), relues ; captures choisies dans `docs/screenshots/phase-10/` |
+| CI Linux et Windows | CI au vert (run 46217218433, commit `c2584b9` : frontend, bout en bout, cœur natif, audit des dépendances) ; build Windows au vert (run 46215993821, commit `406bc32`, dernière modification native) |
+
+### Défauts corrigés en cours de phase
+
+- Une sauvegarde piégée pouvait remplir le disque (lecture non bornée) : lecture bornée, espace libre vérifié,
+  problèmes rapportés plafonnés.
+- Fausse alerte « fts5: checksum mismatch » du contrôle d'intégrité sur une connexion de lecture ancienne : contrôle
+  sur une connexion neuve (test qui échoue sans le correctif).
+- Un nom de fichier très long perdait son extension à l'export.
+- La tuile « Ouvrir l'assistant IA » restait « Bientôt disponible » depuis la Phase 9 (bouton mort, trouvé par la
+  validation native) ; « 7 fichier(s) » remplacé par de vrais pluriels ; contraste d'un chemin (axe).
+- Script natif de la Phase 8 périmé depuis les nœuds « concept » (fausse alerte) ; script du build Windows qui
+  cherchait le MSI sous Program Files alors qu'il reprend le dossier d'une installation précédente.
+- Paramètres : confirmation partie avant l'application des préférences ; bouton radio qui revenait un instant à
+  l'ancien choix ; zone des notifications qui prenait les clics destinés à la page.
+
+### Fichiers créés
+
+| Zone | Fichiers |
+|---|---|
+| Cœur natif | `src-tauri/migrations/0005_backups.sql`, `src-tauri/src/backup/{mod,tests}.rs`, `src-tauri/src/export/{mod,tests}.rs`, `src-tauri/src/integrity/{mod,tests}.rs`, `src-tauri/src/commands/{backup,export}.rs` |
+| Interface | `src/modules/settings/{BackupsCard,ExportCard,IntegrityCard,PreferenceCards}.tsx`, `src/modules/settings/{useExportData,useRestoreNotice}.ts`, `src/modules/workspaces/useDefaultWorkspace.ts`, `src/app/{preferences,startup}.ts`, `src/services/{backup,exports}.ts`, nouveaux types générés (`src/types/bindings/`) |
+| Tests | `src/app/Phase10.test.tsx`, `src/app/startup.test.tsx`, `tests/e2e/phase10.spec.ts`, `scripts/validate-native-phase10.py`, `scripts/validate-native-settings.py`, `scripts/measure-native-phase10.py` |
+| Documentation | `USER_GUIDE.md`, `docs/screenshots/phase-10/*.png` |
+
+### Fichiers modifiés
+
+Cœur : `commands/{documents,mod,storage}.rs`, `db/{mod,migrations}.rs` (`db/integrity.rs` remplacé par
+`integrity/`), `repo/settings.rs`, `lib.rs`, `paths.rs`, `perf.rs`, `state.rs`, `storage/mod.rs`, `util.rs`,
+`tauri.conf.json`, `Cargo.lock`. Interface : `App.tsx`, `AppProviders.tsx`, `AppShell.tsx`, `Toaster.tsx`,
+`HelpPage.tsx`, `DashboardPage.tsx`, les paramètres (`LanguageSettings`, `SettingsPages`, `SettingsPanels`,
+`StorageSettings`), `useCreateNote`, `useImportMarkdown`, `notes/markdown.ts`, services (`documents`, `queries`,
+`settings`, `storage`, `tauri`), stores (`imports`, `toasts`), `base.css`, dictionnaires `fr.ts` et `en.ts`. Tests :
+`App`, `Phase2`, `Phase3`, doubles du cœur (`coreDouble.ts`, `render.tsx`, `setup.ts`, `fixtures.ts`),
+`visual.spec.ts`, `validate-native-phase8.py`. CI : `ci.yml` (audit des dépendances), `windows-build.yml`
+(installation et désinstallation). Documentation : README, ARCHITECTURE, CHANGELOG, ce suivi.
+
+### Dépendances ajoutées
+
+Aucune. `Cargo.lock` : mises à jour compatibles de sécurité (`cookie` 0.18.3, `time` 0.3.55, `plist` 1.10.5).
+
+### Éléments reportés (volontairement, sans simulation)
+
+- Thèmes clair et « système », couleur d'accent au choix : la spec §15.2 les classe en thèmes futurs, et l'accent
+  Archive Amber est la marque.
+- Signature de code, licence, version de diffusion, identifiant d'application définitif : décisions du porteur du
+  projet (actions en attente).
+- Sauvegardes planifiées : non demandées par la spec (§16 : sauvegardes à la demande, dans le dossier choisi,
+  vérifiables) ; ARCHIVE copie en outre la base avant chaque migration.
+
+### Limites restantes
+
+- Build non signé : Windows SmartScreen avertit à l'installation tant qu'aucun certificat n'est branché.
+- Les validations natives tournent sous Linux (WebKitGTK) ; sous Windows, la CI vérifie l'installation, le
+  démarrage, la désinstallation et le coffre d'identifiants, mais pas les parcours complets dans WebView2.
+- Hors Windows, pas de coffre d'identifiants : clés API pour la session seulement (ARCHIVE vise Windows).
+
+### Détail des tâches
+
+#### 10.8 — Audit final, paramètres, documentation (terminée le 2026-11-29)
+
+- **Paramètres requis par la spec §15.1 et §15.2**, jusque-là listés en « Réglages à venir » :
+  - Général : page affichée au démarrage (Vue d'ensemble, Bibliothèque, Notes, dernière page consultée), espace de
+    travail par défaut (destination des imports et des notes créés hors d'un espace ; seul un espace existant et
+    non archivé est accepté par le cœur, un espace archivé ou supprimé depuis est ignoré à la lecture), notifications
+    (durée standard, prolongée ou jusqu'à leur fermeture ; confirmations affichables ou non, jamais les erreurs ni
+    les avertissements ni les informations « essentielles »).
+  - Apparence : taille du texte (100, 112,5 ou 125 %, toute l'interface en proportion), animations (système ou
+    toujours réduites). Pas de thème clair ni d'accent au choix : la spec les classe en thèmes « futurs » et l'accent
+    est la marque (ARCHITECTURE, décisions de la Phase 10).
+  - Cœur : six réglages de plus dans `repo/settings.rs` (un champ `null` efface l'espace par défaut, un champ
+    absent le laisse). Interface : cartes de choix partagées, modifications affichées aussitôt, annulées si le cœur
+    refuse, exécutées dans l'ordre.
+- **Défauts trouvés par les tests et corrigés** :
+  - la confirmation d'un réglage partait avant que la nouvelle préférence de notification soit appliquée
+    (TanStack notifie l'interface au tour suivant) : les préférences enregistrées sont appliquées juste avant ;
+  - pour la même raison, un bouton radio revenait un instant à l'ancien choix après le clic (le test de bout en bout
+    échouait par intermittence, en CI surtout) : le contrôle montre le choix aussitôt, jusqu'à ce que le réglage
+    lui-même change (ou que le cœur refuse) ; vérifié par 12 répétitions sous contention ;
+  - les parties vides de la zone des notifications (marges, intervalles) prenaient les clics destinés à la page
+    en dessous : seules les notifications elles-mêmes les reçoivent désormais.
+- Rust aligné sur la dernière version stable (1.100.1, celle de la CI).
+- **Guide d'utilisation** : dans l'application (page Aide, neuf rubriques repliables, fr et en) et
+  `USER_GUIDE.md` (spec §24 : import, notes, recherche, espaces, assistant IA, sauvegarde, restauration, et aussi
+  export, intégrité, paramètres, vie privée, raccourcis, dépannage). README mis à jour pour la version finale.
+- Audit visuel : scénarios « paramètres » et « texte agrandi » (125 % à la taille minimale de la fenêtre :
+  la mise en page tient, les textes longs sont tronqués proprement), puis audit complet (336 captures) relu.
+- Validation native sur le binaire final : paramètres **12/12** (`scripts/validate-native-settings.py`, trois vrais
+  lancements), Phase 10 **39/39** (la restauration redémarre l'application : la création du routeur sur la page
+  de démarrage n'y change rien).
+
+#### 10.7 — Packaging Windows (terminée le 2026-11-28)
+
+- Métadonnées des installateurs : éditeur, copyright, catégorie, descriptions courte et longue, icônes ; NSIS
+  pour l'utilisateur courant (sans droits d'administrateur), en français et en anglais ; MSI en `fr-FR`.
+- Build Windows (`windows-build.yml`) : chaque installateur est **installé en silence, lancé, puis désinstallé**.
+  L'application installée doit rester active, le programme doit disparaître, et le dossier de données doit rester
+  intact, avec un fichier témoin de l'utilisateur.
+- **Défaut du script trouvé par la CI** (run 46197380930) : le MSI s'installait bien, mais pas sous Program Files.
+  Les installateurs de Tauri reprennent le dossier d'une installation précédente, inscrit dans le registre, et la
+  désinstallation de NSIS le conserve. Le script lit désormais le dossier réellement choisi (`INSTALLDIR`) dans le
+  journal de Windows Installer, et publie ce journal en cas d'échec. L'application n'était pas en cause.
+- README : installation depuis les artefacts de la CI, avertissement SmartScreen d'un build non signé,
+  désinstallation qui garde les données.
+- Restent à décider par le porteur du projet (actions en attente 3 à 5) : certificat de signature de code,
+  licence, version de la première diffusion et page d'accueil.
+
+| Preuve | Résultat |
+|---|---|
+| Build Windows (run 46198502402, commit `85c8afa`) | ✅ NSIS : installé, démarré, désinstallé, données intactes. MSI : installé (dans `%LOCALAPPDATA%\ARCHIVE`, dossier repris de l'installation NSIS), démarré, désinstallé, données intactes. Coffre d'identifiants réel de Windows testé |
+| CI Linux (run 46198502405) | ✅ |
+
+#### 10.6 — Performances et mémoire (terminée le 2026-11-28)
+
+Chiffres et méthode dans ARCHITECTURE §13.1.
+
+- Nouvelle mesure du cœur (`perf::operations_of_phase_10_on_a_generated_corpus`, 2 000 documents avec leurs
+  fichiers, 3 000 notes) : démarrage 1 ms (3,1 s une fois après un changement des règles de l'index), pages en
+  quelques millisecondes, contrôle d'intégrité 0,76 s, sauvegarde, vérification, export, reconstruction de l'index.
+- Nouvelle mesure native (`scripts/measure-native-phase10.py`) : fenêtre en 0,5 s ; mémoire stable (aucune fuite
+  sur cinq tours des pages), 625 à 845 Mo au total dont environ 185 Mo de socle GTK/WebKit pour le cœur.
+- **Optimisation mesurée** : sauvegarde 2,7 fois plus rapide (compression rapide de la base : 1,8 s au lieu de
+  4,8 s, archive de 182 Mo au lieu de 162). Aucune autre mesure ne la justifiait.
+
+#### 10.5 — Revue de sécurité (terminée le 2026-11-28)
+
+Bilan détaillé dans ARCHITECTURE §12.1 (spec §18 point par point).
+
+- **Corrigé** : une sauvegarde piégée pouvait remplir le disque (lecture non bornée) : lecture bornée à la taille
+  déclarée, espace libre vérifié avant toute écriture (nouveau problème « espace insuffisant » expliqué dans
+  l'interface), problèmes rapportés plafonnés à 50. Trois tests Rust.
+- **Dépendances** (audit confié à un sous-agent Haiku) : `npm audit` 0 vulnérabilité ; `cargo audit` 4
+  vulnérabilités transitives de Tauri corrigées par `cargo update` compatible (`cookie` 0.18.3, `time` 0.3.55,
+  `plist` 1.10.5) ; 6 avertissements restants, propres à la pile Linux. Job « Dependency audit » ajouté à la CI.
+- **`freezePrototype`** activé, vérifié par trois validations natives : Phase 10 **39/39**, Phase 8 **16/16**,
+  Phase 9 **19/19**.
+- **Script natif de la Phase 8 réparé** : depuis la Phase 9 (nœuds « concept »), une case de plus précède
+  « Suggestions » dans les filtres du graphe ; le script en tenait encore douze (fausse alerte, l'application
+  n'était pas en cause).
+- Relus sans défaut trouvé : capacités et CSP, entrées des commandes (aucun chemin reçu de l'interface), types
+  importables, adresses externes, journal (ni contenu ni secret), secrets, export.
+
+#### 10.4 — Intégrité des données et reprise après erreur (terminée le 2026-11-28)
+
+- Cœur : module `integrity/` (remplace `db/integrity.rs`) : base (structure, FTS5, références par table), copie
+  de chaque document (existence, taille), fichiers qu'aucun document ne désigne (plus de dix minutes), index de
+  recherche (éléments absents, entrées périmées). Problèmes typés, expliqués par l'interface. Réparations sur
+  demande, sans rien supprimer : reconstruction de l'index, mise de côté dans `backups/unreferenced-files-…`,
+  « Retrouver le fichier… » accepté seulement si l'empreinte SHA-256 est celle de l'import (copie à part, puis
+  remplacement). Quatre commandes. ARCHITECTURE §7.2.
+- Interface : carte « Intégrité des données » (messages compréhensibles, actions par problème, détail technique
+  repliable, contrôle relancé après chaque réparation). Reprise après une erreur d'affichage : frontières d'erreur
+  React déjà en place (Phase 1-2), mode sans échec pour la base (Phase 2).
+- **Défaut trouvé par la validation native** : après des écritures, le contrôle FTS5 de SQLite exécuté sur une
+  connexion de lecture ouverte depuis longtemps signalait « fts5: checksum mismatch » alors que l'index était sain
+  (fausse alerte : une connexion neuve et celle d'écriture le voyaient cohérent ; la recherche n'était pas
+  touchée, vérifié). Le contrôle s'exécute désormais sur une connexion neuve ; un test Rust reproduit le cas et
+  échoue sans le correctif.
+- Méthode : à la demande du porteur du projet, les suites de validation longues sont confiées à un sous-agent
+  (modèle Haiku) qui rapporte les résultats ; la conception, le code et le débogage restent faits ici.
+
+| Preuve | Résultat |
+|---|---|
+| Rust | 10 tests d'intégrité (base saine, références rompues, copies perdue et altérée remises seulement depuis le même fichier, fichiers mis de côté jamais supprimés et pas ceux de moins de dix minutes, index reconstruit, base endommagée, fausse alerte FTS5) ; total **366 réussis**, 3 ignorés ; `clippy -D warnings` et `fmt` propres |
+| Unitaires | 3 nouveaux (`Phase10.test.tsx` : base saine, réparations successives, base endommagée) et Phase 2 mis à jour ; total **205 réussis** |
+| De bout en bout | 1 nouveau avec 2 audits axe ; total **87 réussis** ; scénario visuel « intégrité » aux 3 tailles, relu |
+| Validation native | **39/39** (`scripts/validate-native-phase10.py`, sauvegarde, export, restauration et intégrité) : copie perdue retrouvée par le vrai dialogue GTK (un autre fichier refusé), fichier orphelin mis de côté dans les sauvegardes, index reconstruit, journal sans erreur |
+
+#### 10.3 — Export lisible (terminée le 2026-11-24)
+
+- Cœur : `export/` (nouveau dossier `ARCHIVE-export-…`, écrit sous `.partial` puis renommé, jamais dans les
+  données d'ARCHIVE ; fichiers d'origine sous leur nom, rangés par espace et dossier ; notes en Markdown avec
+  en-tête YAML ; CSV RFC 4180 en UTF-8 avec BOM, protégés contre l'exécution de formules ; `archive.json`
+  complet ; ni corbeille ni secret ; copies manquantes signalées). Trois commandes (`commands/export.rs`).
+- Interface : carte « Exporter vos données » (toute la base ou un espace, progression de la conversion des notes
+  puis de l'écriture, résultat, dossier affiché, documents manquants nommés). Les notes TipTap sont converties
+  par la conversion de l'export d'une note.
+- Défaut trouvé par un test Rust et corrigé : un nom de fichier très long perdait son extension (la troncature
+  passait avant la séparation de l'extension).
+
+| Preuve | Résultat |
+|---|---|
+| Rust | 5 tests d'export (contenu complet et chemins, export d'un espace, jamais dans les données ni par-dessus un dossier, copie manquante, noms sûrs et uniques, cellules CSV) ; total 359 réussis |
+| Unitaires | 3 nouveaux dans `Phase10.test.tsx` (Markdown converti envoyé au cœur, export d'un espace et annulation, documents manquants nommés) et 1 pour `storedNoteToMarkdown` |
+| De bout en bout | 1 nouveau (`phase10.spec.ts`, export d'un espace, 2 audits axe) ; scénario visuel « export » aux 3 tailles, relu |
+| Validation native | **33/33** avec l'export : vrai dialogue de dossier GTK, fichiers identiques aux originaux, note convertie par la vraie WebView, CSV avec BOM, `archive.json`, aucune clé dans les fichiers exportés |
+
+#### 10.2 — Sauvegarde et restauration (terminée le 2026-11-24)
+
+- Cœur : `backup/` (ZIP ouvert : manifeste, instantané `VACUUM INTO`, copies gérées, SHA-256 par élément, aucun
+  secret), historique (table `backups`, schéma v5), vérification stricte, restauration préparée puis appliquée au
+  démarrage avant l'ouverture de la base ; données remplacées gardées dans `backups/before-restore-…` ; un échec
+  remet tout en place (ce qui ne peut pas l'être reste à part, jamais supprimé) ; historique reporté dans la base
+  restaurée. Sept commandes (`commands/backup.rs`), chemins choisis dans les dialogues du cœur uniquement.
+- Interface : carte « Sauvegardes » de Paramètres › Stockage (création avec progression, historique et états,
+  vérification, fichier venu d'ailleurs, restauration après confirmation datée avec contenu, problèmes nommés) ;
+  notification au démarrage, affichée une minute, sur ce que la restauration a donné.
+- Corrigés en passant : la tuile « Ouvrir l'assistant IA » de la Vue d'ensemble restait « Bientôt disponible »
+  depuis la Phase 9 (bouton mort, trouvé par la validation native) ; « 7 fichier(s) » remplacé par de vraies formes
+  plurielles ; contraste du chemin d'une sauvegarde (trouvé par axe).
+
+| Preuve | Résultat |
+|---|---|
+| Rust (`cargo test`) | 350 réussis, 3 ignorés ; dont 5 tests de sauvegarde (contenu et vérification ; fichiers altérés, étrangers ou trop récents refusés ; restauration et données gardées ; restauration impossible sans effet ; échec à mi-parcours tout remis en place) ; `clippy -D warnings` et `fmt` propres |
+| Unitaires (Vitest) | 10 nouveaux (`Phase10.test.tsx`) : création et progression, vérification et problèmes, confirmation, refus au dernier moment, fichier venu d'ailleurs, retrait, fichier introuvable, trois notifications de démarrage |
+| De bout en bout (Playwright, axe) | 2 nouveaux (`phase10.spec.ts`) avec 4 audits d'accessibilité ; scénario visuel « sauvegardes » aux 3 tailles, relu |
+| Validation native (`scripts/validate-native-phase10.py`) | **26/26** (avant l'export ; 33/33 depuis) : vrai dialogue d'enregistrement GTK, ZIP contrôlé (éléments, empreintes, base saine, aucune clé), vérification, restauration avec **redémarrage réel** du binaire, données de la sauvegarde rétablies, données remplacées gardées, historique conservé, journal sans erreur ni clé |
 
 ---
 
@@ -906,18 +1181,12 @@ Les résultats complets sont dans [docs/ENVIRONMENT_AUDIT.md](docs/ENVIRONMENT_A
 
 ## ▶ Action suivante exacte
 
-1. **Terminer la Phase 9** : pull request `phase/9-assistant` → `main`, CI verte (Linux et Windows, dont le test du
-   Gestionnaire d'identifiants), fusion par merge commit, puis consigner les numéros des runs ici.
-2. **Phase 10 — Sauvegarde, sécurité, optimisation et packaging** (spec §21), branche `phase/10-finalisation` à
-   créer depuis `main`. Prochaine tâche : **10.1**.
+**Le développement prévu par le cahier des charges est terminé** (phases 0 à 10, toutes validées).
 
-| # | Tâche |
-|---|---|
-| **10.1** | Décisions : format de sauvegarde (base SQLite cohérente par l'API de sauvegarde, fichiers stockés, manifeste avec empreintes), restauration sans écraser les données courantes sans confirmation, exclusion des secrets (spec : aucune clé dans les sauvegardes par défaut) |
-| 10.2 | Sauvegarde et restauration : commandes natives validées, sauvegarde manuelle, vérification d'intégrité, restauration après confirmation, tests Rust |
-| 10.3 | Export : export complet lisible (Markdown des notes, fichiers d'origine, métadonnées JSON) |
-| 10.4 | Validation des données et reprise après erreur : contrôle d'intégrité étendu, réparation guidée de l'index, messages clairs |
-| 10.5 | Revue de sécurité (capabilities, CSP, entrées des commandes, chemins, journal, secrets) et corrections |
-| 10.6 | Performances et mémoire : mesures sur corpus généré, optimisations mesurées |
-| 10.7 | Packaging Windows : installateurs MSI et NSIS, métadonnées, icônes, identifiant d'application (validation du porteur) |
-| 10.8 | Audit visuel final, documentation utilisateur, validation (spec §21), CI, fusion |
+1. Si la pull request de la Phase 10 n'est pas encore fusionnée : vérifier sa CI, la fusionner (merge commit), puis
+   vérifier la CI de `main` (« CI » et « Windows build »).
+2. Les décisions qui restent appartiennent au porteur du projet (« Actions en attente » ci-dessus) : identifiant
+   d'application, signature de marque, certificat de signature de code, licence, version et page d'accueil. Une
+   fois prises, elles se reportent dans `src-tauri/tauri.conf.json` (et un secret GitHub Actions pour le certificat).
+3. Toute évolution ultérieure suit les mêmes règles (CLAUDE.md) : nouvelle branche depuis `main`, tests, validation,
+   documentation, pull request.

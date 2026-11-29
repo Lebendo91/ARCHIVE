@@ -6,7 +6,7 @@ import { usePageTitleStore } from '@/app/router/pageTitle';
 import { useResourceDialogs } from '@/stores/resourceDialogs';
 import { useSearchPalette } from '@/stores/searchPalette';
 import { useImportStore } from '@/stores/imports';
-import { useToastStore } from '@/stores/toasts';
+import { DEFAULT_TOAST_PREFERENCES, useToastStore } from '@/stores/toasts';
 import { useUiStore } from '@/stores/ui';
 import { useWorkspaceDialogs } from '@/stores/workspaceDialogs';
 
@@ -62,7 +62,10 @@ afterEach(() => {
   Reflect.deleteProperty(window, '__TAURI_INTERNALS__');
   localStorage.clear();
   useUiStore.setState({ sidebarCollapsed: false, libraryView: 'list' });
-  useToastStore.setState({ toasts: [] });
+  useToastStore.setState({ toasts: [], preferences: DEFAULT_TOAST_PREFERENCES });
+  // Preferences applied to the document by a test (text size, reduced animations).
+  document.documentElement.style.removeProperty('font-size');
+  delete document.documentElement.dataset.motion;
   useWorkspaceDialogs.setState({ dialog: null, isOpen: false, returnFocus: null });
   usePageTitleStore.setState({ title: null });
   useResourceDialogs.setState({ dialog: null, isOpen: false, returnFocus: null });
@@ -72,5 +75,7 @@ afterEach(() => {
     running: false,
     completed: 0,
     context: { target: {}, label: null },
+    pageContext: null,
+    defaultContext: null,
   });
 });

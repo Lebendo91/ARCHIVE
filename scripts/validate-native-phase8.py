@@ -294,9 +294,10 @@ def first_launch(session: Session) -> None:
         pixels(empty, CYAN),
     )
 
-    # The engine's suggestions, through the filters and the keyboard: twelve boxes before « Suggestions ».
+    # The engine's suggestions, through the filters and the keyboard: thirteen boxes before « Suggestions » (five
+    # kinds of node since the concepts of Phase 9, the links of the notes, seven types of relation).
     session.click(GRAPH_FILTERS, pause=1.5)
-    session.tab(12)
+    session.tab(13)
     session.key("space", pause=1)
     session.key("Escape", pause=4)
     suggested = session.shot("02-graph-suggestions")

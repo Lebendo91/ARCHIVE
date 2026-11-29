@@ -11,7 +11,7 @@ import { getDashboardOverview } from './dashboard';
 import { getDocument, listDocuments, type DocumentQuery } from './documents';
 import { listFolders, listTags } from './library';
 import { getNote, listNotes, type LinkKind, type NoteQuery } from './notes';
-import { getSettings, updateSettings } from './settings';
+import { getSettings, updateSettings, withDefaults, type AppSettings } from './settings';
 import { checkDatabaseIntegrity, getStorageOverview, openStorageFolder } from './storage';
 import { isNativeRuntime } from './tauri';
 import {
@@ -89,17 +89,41 @@ export function useSettings({ enabled = true }: { enabled?: boolean } = {}) {
   return useQuery({
     queryKey: queryKeys.settings,
     queryFn: getSettings,
+    select: withDefaults,
     enabled: enabled && isNativeRuntime(),
     staleTime: Infinity,
   });
 }
 
+let settingsChange = 0;
+
+/**
+ * Saves a change of the settings. It shows at once (the interface does not wait for the core), is undone if the
+ * core refuses it, and only the answer to the latest change replaces what is shown.
+ */
 export function useUpdateSettings() {
   const client = useQueryClient();
   return useMutation({
     mutationFn: updateSettings,
-    onSuccess: (settings) => {
-      client.setQueryData(queryKeys.settings, settings);
+    onMutate: async (patch) => {
+      settingsChange += 1;
+      const change = settingsChange;
+      await client.cancelQueries({ queryKey: queryKeys.settings });
+      const previous = client.getQueryData<AppSettings>(queryKeys.settings);
+      if (previous) {
+        client.setQueryData<AppSettings>(queryKeys.settings, { ...previous, ...patch });
+      }
+      return { change, previous };
+    },
+    onError: (_error, _patch, context) => {
+      if (context?.previous && context.change === settingsChange) {
+        client.setQueryData(queryKeys.settings, context.previous);
+      }
+    },
+    onSuccess: (settings, _patch, context) => {
+      if (context.change === settingsChange) {
+        client.setQueryData(queryKeys.settings, settings);
+      }
     },
   });
 }

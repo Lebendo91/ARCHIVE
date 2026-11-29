@@ -134,6 +134,20 @@ describe('application shell', () => {
     expect(within(table).queryByText('Bientôt disponible')).not.toBeInTheDocument();
   });
 
+  it('holds a user guide, one topic per module, opened on request', async () => {
+    const { user } = renderApp('/help');
+    const guide = screen.getByRole('region', { name: 'Guide d’utilisation' });
+    const topics = within(guide).getAllByRole('group');
+    expect(topics).toHaveLength(9);
+    expect(topics[0]).not.toHaveAttribute('open');
+    await user.click(within(guide).getByText('Sauvegarde, restauration et export'));
+    const opened = within(guide).getByText('Sauvegarde, restauration et export').closest('details');
+    expect(opened).toHaveAttribute('open');
+    expect(opened).toHaveTextContent('fichier ZIP complet');
+    // Nothing on the page is announced for later any more.
+    expect(screen.queryByText('Bientôt disponible')).not.toBeInTheDocument();
+  });
+
   it('shows a not-found page with a way back', async () => {
     const { user } = renderApp('/does-not-exist');
     expect(pageTitle()).toHaveTextContent('Page introuvable');

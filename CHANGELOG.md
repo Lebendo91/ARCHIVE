@@ -6,6 +6,69 @@ Format inspiré de [Keep a Changelog](https://keepachangelog.com/fr/1.1.0/). Le 
 
 ## [Non publié]
 
+### Ajouté — Phase 10 : Sauvegarde, sécurité, optimisation et packaging (2026-11-29)
+
+- Sauvegardes (Paramètres › Stockage) : un fichier ZIP ouvert, rangé où l'utilisateur le choisit, avec la base de
+  données (copie cohérente) et une copie de chaque document, un manifeste et l'empreinte SHA-256 de chaque
+  élément ; aucune clé API n'y figure. Progression affichée pendant l'écriture.
+- Historique des sauvegardes (schéma de base v5) : date, taille, contenu, état (vérifiée, altérée, non vérifiée,
+  introuvable), affichage dans l'explorateur, retrait de l'historique sans toucher au fichier.
+- Vérification stricte d'une sauvegarde, de l'historique ou d'un fichier venu d'ailleurs : éléments attendus
+  seulement, empreintes recalculées, intégrité de la base, version trop récente refusée ; chaque problème est
+  nommé.
+- Restauration après une confirmation qui montre la date et le contenu de la sauvegarde : ARCHIVE la vérifie,
+  redémarre et l'applique avant d'ouvrir la base ; les données remplacées sont gardées dans le dossier des
+  sauvegardes, et un échec remet tout en place (ce qui ne peut pas l'être est gardé, jamais supprimé).
+  L'historique des sauvegardes est conservé, et une notification au démarrage dit ce que la restauration a donné.
+- Export de toute la base ou d'un espace de travail (Paramètres › Stockage), lisible sans ARCHIVE, dans un
+  nouveau dossier : les fichiers d'origine sous leur nom, rangés par espace et dossier ; les notes en Markdown
+  avec leurs métadonnées en en-tête ; des tableaux CSV (documents, notes, espaces, relations) ; un fichier
+  `archive.json` complet. Ni la corbeille ni aucune clé n'y figurent ; un fichier manquant est signalé.
+
+- Contrôle d'intégrité des données étendu (Paramètres › Stockage) : base de données, copie de chaque document,
+  fichiers qu'aucun document ne désigne et index de recherche ; chaque problème est expliqué en mots simples, avec
+  sa réparation sûre : retrouver un fichier perdu (accepté seulement s'il est identique à l'original, empreinte à
+  l'appui), mettre de côté les fichiers orphelins (jamais supprimés), reconstruire l'index de recherche. Le détail
+  technique de SQLite reste disponible dans un volet repliable.
+
+- Sauvegarde 2,7 fois plus rapide : la base y est compressée au niveau le plus rapide (mesuré : 1,8 s au lieu de
+  4,8 s pour une base de 145 Mo).
+
+- Paramètres › Général complétés (spec §15.1), enregistrés par le cœur natif et appliqués aussitôt :
+  - **page affichée au démarrage** : Vue d'ensemble, Bibliothèque, Notes ou dernière page consultée ;
+  - **espace de travail par défaut** : les documents importés et les notes créées hors d'un espace y sont rangés
+    (seul un espace existant et non archivé est accepté ; un espace archivé ou supprimé depuis ne compte plus) ;
+  - **notifications** : durée d'affichage standard, prolongée ou jusqu'à leur fermeture, et confirmations des
+    actions réussies affichables ou non ; les erreurs, les avertissements et les informations qui ne figurent
+    nulle part ailleurs s'affichent toujours.
+- Paramètres › Apparence (spec §15.2), personnalisation limitée qui garde la charte : **taille du texte**
+  (100 %, 112,5 % ou 125 %, toute l'interface dans les mêmes proportions) et **animations** (comme le demande
+  Windows, ou toujours réduites). Les cartes « Réglages à venir » ont disparu : chaque réglage annoncé existe.
+- Aide : **guide d'utilisation** en neuf rubriques (premiers pas, bibliothèque, notes, recherche, moteur de
+  mémoire, graphe et chronologie, assistant IA, sauvegarde et export, vie privée), en français et en anglais.
+- Installateurs Windows vérifiés à chaque build : NSIS (pour l'utilisateur) et MSI (pour la machine) sont installés
+  en silence, lancés puis désinstallés ; le programme disparaît, les données de l'utilisateur restent.
+
+### Sécurité — Phase 10
+
+- Une sauvegarde piégée ne peut plus remplir le disque : chaque élément est lu au plus jusqu'à sa taille déclarée,
+  l'espace libre est vérifié avant d'écrire quoi que ce soit, et le nombre de problèmes rapportés est plafonné.
+- Dépendances : 4 vulnérabilités transitives de Tauri corrigées par des mises à jour compatibles (`cookie`,
+  `time`, `plist`) ; audit des dépendances (`cargo audit`, `npm audit`) ajouté à la CI.
+- Le prototype des objets JavaScript est gelé dans la fenêtre (`freezePrototype`), contre la pollution de
+  prototype.
+
+### Corrigé — Phase 10
+
+- La tuile « Ouvrir l'assistant IA » de la Vue d'ensemble restait marquée « Bientôt disponible » alors que
+  l'assistant existe depuis la Phase 9 : elle ouvre désormais l'assistant.
+- « 7 fichier(s) » dans Paramètres › Stockage : vraies formes du singulier et du pluriel.
+- Le contrôle d'intégrité pouvait signaler à tort un index de recherche endommagé (« fts5: checksum mismatch »)
+  après des modifications : il s'exécute désormais sur une connexion neuve. Les données et la recherche n'étaient
+  pas touchées.
+- Les marges vides de la zone des notifications prenaient les clics destinés à la page en dessous : seules les
+  notifications elles-mêmes les reçoivent désormais.
+
 ### Ajouté — Phase 9 : Assistant IA (2026-11-23)
 
 - Couche IA indépendante du fournisseur, facultative : Anthropic (Messages API), OpenAI (Responses API, sans

@@ -123,6 +123,14 @@ export function revealDocument(id: string): Promise<null> {
 }
 
 /** Saves a copy where the user chooses; `false` when the save dialog is cancelled. */
+/**
+ * Puts back the managed copy of a document from a file the user chooses, only if it is the very same file
+ * (same fingerprint). `null` when cancelled, `false` when the file is another one (nothing changes).
+ */
+export function relinkDocumentFile(id: string): Promise<boolean | null> {
+  return callCommand('documents_relink_file', { id });
+}
+
 export function exportDocument(id: string): Promise<boolean> {
   return callCommand('documents_export', { id });
 }

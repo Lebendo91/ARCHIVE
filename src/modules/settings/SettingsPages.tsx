@@ -1,7 +1,15 @@
 import { ShortcutsTable } from '@/components/shortcuts/ShortcutsTable';
 import { LanguageSettings } from './LanguageSettings';
-import { CurrentValues, SettingsSection, UpcomingSettings } from './SettingsPanels';
+import {
+  DefaultWorkspaceSettings,
+  MotionSettings,
+  NotificationSettings,
+  StartupSettings,
+  TextSizeSettings,
+} from './PreferenceCards';
+import { CurrentValues, SettingsSection } from './SettingsPanels';
 
+/** Language, startup page, default workspace and notifications (specification §15.1). */
 export function GeneralSettings() {
   return (
     <SettingsSection
@@ -9,11 +17,17 @@ export function GeneralSettings() {
       descriptionKey="settings.general.description"
     >
       <LanguageSettings />
-      <UpcomingSettings listKey="settings.general.upcoming" />
+      <StartupSettings />
+      <DefaultWorkspaceSettings />
+      <NotificationSettings />
     </SettingsSection>
   );
 }
 
+/**
+ * The Obsidian theme, and the customization it allows without changing the brand: text size and animations
+ * (specification §15.2).
+ */
 export function AppearanceSettings() {
   return (
     <SettingsSection
@@ -26,13 +40,10 @@ export function AppearanceSettings() {
             labelKey: 'settings.appearance.current.theme',
             valueKey: 'settings.appearance.current.themeValue',
           },
-          {
-            labelKey: 'settings.appearance.current.motion',
-            valueKey: 'settings.appearance.current.motionValue',
-          },
         ]}
       />
-      <UpcomingSettings listKey="settings.appearance.upcoming" />
+      <TextSizeSettings />
+      <MotionSettings />
     </SettingsSection>
   );
 }

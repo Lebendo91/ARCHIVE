@@ -14,6 +14,14 @@ import type { ConversationSummary } from '@/types/bindings/ConversationSummary';
 import type { ProviderCreate } from '@/types/bindings/ProviderCreate';
 import type { ProviderPatch } from '@/types/bindings/ProviderPatch';
 import type { AppInfo } from '@/types/bindings/AppInfo';
+import type { BackupCheck } from '@/types/bindings/BackupCheck';
+import type { BackupOverview } from '@/types/bindings/BackupOverview';
+import type { BackupProgress } from '@/types/bindings/BackupProgress';
+import type { BackupRecord } from '@/types/bindings/BackupRecord';
+import type { ExportNoteSource } from '@/types/bindings/ExportNoteSource';
+import type { ExportProgress } from '@/types/bindings/ExportProgress';
+import type { ExportScope } from '@/types/bindings/ExportScope';
+import type { ExportSummary } from '@/types/bindings/ExportSummary';
 import type { AppSettings } from '@/types/bindings/AppSettings';
 import type { AppStatus } from '@/types/bindings/AppStatus';
 import type { DashboardOverview } from '@/types/bindings/DashboardOverview';
@@ -30,6 +38,7 @@ import type { ImportProgress } from '@/types/bindings/ImportProgress';
 import type { ImportSummary } from '@/types/bindings/ImportSummary';
 import type { ImportTarget } from '@/types/bindings/ImportTarget';
 import type { IntegrityReport } from '@/types/bindings/IntegrityReport';
+import type { SetAside } from '@/types/bindings/SetAside';
 import type { LinkTarget } from '@/types/bindings/LinkTarget';
 import type { MarkdownFile } from '@/types/bindings/MarkdownFile';
 import type { NewNote } from '@/types/bindings/NewNote';
@@ -82,6 +91,8 @@ export interface CommandSignatures {
   storage_overview: { args: undefined; result: StorageOverview };
   storage_open_folder: { args: { folder: StorageFolder }; result: null };
   database_check_integrity: { args: undefined; result: IntegrityReport };
+  integrity_rebuild_search_index: { args: undefined; result: number };
+  integrity_set_aside_files: { args: undefined; result: SetAside };
   workspaces_list: { args: { includeArchived: boolean }; result: WorkspaceSummary[] };
   workspaces_get: { args: { id: string }; result: WorkspaceDetail };
   workspaces_create: { args: { input: NewWorkspace }; result: Workspace };
@@ -122,6 +133,8 @@ export interface CommandSignatures {
   documents_open_external: { args: { id: string }; result: null };
   documents_reveal: { args: { id: string }; result: null };
   documents_export: { args: { id: string }; result: boolean };
+  /** Opens a file dialog of the core; `null` when cancelled, `false` when the file is another one. */
+  documents_relink_file: { args: { id: string }; result: boolean | null };
   /** Bytes of the managed copy (`length` ≤ 16 MiB), returned as binary. */
   documents_read_range: {
     args: { id: string; offset: number; length: number };
@@ -202,6 +215,26 @@ export interface CommandSignatures {
     result: AssistantStarted;
   };
   assistant_stop: { args: { conversationId: string }; result: boolean };
+  backup_overview: { args: undefined; result: BackupOverview };
+  backup_create: { args: { onProgress: Channel<BackupProgress> }; result: BackupRecord | null };
+  backup_verify: { args: { id: string }; result: BackupCheck };
+  backup_open_file: { args: undefined; result: [BackupRecord | null, BackupCheck] | null };
+  /** Restarts ARCHIVE when the backup can be restored; returns its problems otherwise. */
+  backup_restore: { args: { id: string }; result: BackupCheck };
+  backup_forget: { args: { id: string }; result: null };
+  backup_reveal: { args: { id: string }; result: null };
+  export_notes_source: { args: { scope: ExportScope }; result: ExportNoteSource[] };
+  /** Opens a folder dialog of the core; `null` when it is cancelled. */
+  export_create: {
+    args: {
+      scope: ExportScope;
+      markdown: Record<string, string>;
+      untitled: string;
+      onProgress: Channel<ExportProgress>;
+    };
+    result: ExportSummary | null;
+  };
+  export_reveal: { args: undefined; result: null };
   memory_extract_concepts: {
     args: { kind: LinkKind; id: string; providerId: string };
     result: ConceptExtraction;

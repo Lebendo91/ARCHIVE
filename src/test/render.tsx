@@ -9,6 +9,7 @@ import { AppProviders } from '@/app/AppProviders';
 import { appRoutes } from '@/app/router/routes';
 import { createQueryClient } from '@/services/queries';
 import type { CommandName } from '@/services/tauri';
+import { DEFAULT_SETTINGS } from '@/services/settings';
 import type { AppSettings } from '@/types/bindings/AppSettings';
 import type { AppStatus } from '@/types/bindings/AppStatus';
 import type { StorageOverview } from '@/types/bindings/StorageOverview';
@@ -51,6 +52,7 @@ export const MOCK_READY_STATUS: AppStatus = {
   lastMigration: null,
   failure: null,
   dataDir: 'C:\\Users\\Alice\\AppData\\Local\\io.github.lebendo91.archive',
+  restore: null,
 };
 
 export const MOCK_STORAGE: StorageOverview = {
@@ -80,11 +82,7 @@ export function mockNativeRuntime(
   overrides: Partial<Record<CommandName, Handler>> = {},
   { core: seed = null }: { core?: Partial<CoreDoubleState> | null } = {},
 ) {
-  const settings: AppSettings = {
-    language: 'fr',
-    assistantContext: 'standard',
-    assistantHistory: true,
-  };
+  const settings: AppSettings = { ...DEFAULT_SETTINGS };
   const calls: { command: string; args: Record<string, unknown> | undefined }[] = [];
   const core = createCoreDouble(seed);
   const handlers = {
@@ -99,11 +97,6 @@ export function mockNativeRuntime(
     },
     storage_overview: () => MOCK_STORAGE,
     storage_open_folder: () => null,
-    database_check_integrity: () => ({
-      ok: true,
-      problems: [],
-      checkedAt: Date.UTC(2026, 10, 21, 13, 5),
-    }),
     // Workspaces, Library, overview and timeline: the in-memory core.
     ...(core.handlers as Record<string, Handler>),
     ...overrides,
