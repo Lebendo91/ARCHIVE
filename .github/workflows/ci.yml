@@ -72,6 +72,24 @@ jobs:
           scripts/ngspice/check-ngspice.sh "$HOME/ngspice/ngspice"
           echo "ARCHIVE_NGSPICE=$HOME/ngspice/ngspice" >> "$GITHUB_ENV"
           echo "ARCHIVE_REQUIRE_NGSPICE=1" >> "$GITHUB_ENV"
+      - name: Diagnose an AC result file of ngspice 47 (temporary)
+        run: |
+          d=$(mktemp -d) && cd "$d"
+          printf '* ARCHIVE\nV_V1 in 0 DC 0e0 AC 1e0\nL_L1 in a 1e-2\nC_C1 a b 1e-6\nR_R1 b 0 1e1\n.ac dec 200 1e2 1e5\n.end\n' > rlc.cir
+          "$HOME/ngspice/ngspice" -b -n -r rlc.raw rlc.cir > rlc.log 2>&1 || echo "exit $?"
+          ls -l rlc.raw
+          head -c 700 rlc.raw | sed -n '1,/^Binary:/p'
+          python3 - <<'PY'
+          import struct
+          data = open('rlc.raw', 'rb').read()
+          i = data.index(b'Binary:\n') + 8
+          body = data[i:]
+          print('body bytes', len(body), 'per 16-byte value', len(body) / 16)
+          values = struct.unpack('<%dd' % (len(body) // 8), body[: len(body) // 8 * 8])
+          print('first 14 doubles', values[:14])
+          print('last 14 doubles', values[-14:])
+          PY
+          grep -i -m5 "warn\|error" rlc.log || true
       - uses: dtolnay/rust-toolchain@stable
         with:
           components: rustfmt, clippy
