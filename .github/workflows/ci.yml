@@ -60,7 +60,7 @@ jobs:
       # component; the simulation tests run on it.
       - name: Restore the ngspice build
         id: ngspice-cache
-        uses: actions/cache@v4
+        uses: actions/cache/restore@v4
         with:
           path: ~/ngspice
           key: ngspice-linux-${{ hashFiles('scripts/ngspice/build-ngspice.sh') }}
@@ -72,6 +72,13 @@ jobs:
           scripts/ngspice/check-ngspice.sh "$HOME/ngspice/ngspice"
           echo "ARCHIVE_NGSPICE=$HOME/ngspice/ngspice" >> "$GITHUB_ENV"
           echo "ARCHIVE_REQUIRE_NGSPICE=1" >> "$GITHUB_ENV"
+      # Kept as soon as it is checked, whatever the later steps give.
+      - name: Save the ngspice build
+        if: steps.ngspice-cache.outputs.cache-hit != 'true'
+        uses: actions/cache/save@v4
+        with:
+          path: ~/ngspice
+          key: ${{ steps.ngspice-cache.outputs.cache-primary-key }}
       - uses: dtolnay/rust-toolchain@stable
         with:
           components: rustfmt, clippy

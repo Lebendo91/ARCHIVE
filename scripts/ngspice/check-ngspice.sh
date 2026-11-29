@@ -8,6 +8,8 @@
 set -euo pipefail
 
 engine=${1:?usage: check-ngspice.sh <path to ngspice executable>}
+# An absolute path: the simulation below runs from its own folder.
+engine="$(cd "$(dirname "$engine")" && pwd)/$(basename "$engine")"
 fail() {
   echo "::error::ngspice check: $*" >&2
   exit 1

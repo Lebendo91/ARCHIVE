@@ -50,7 +50,7 @@ jobs:
             curl
       - name: Restore the ngspice build
         id: ngspice-cache
-        uses: actions/cache@v4
+        uses: actions/cache/restore@v4
         with:
           path: ngspice-build
           key: ngspice-windows-${{ hashFiles('scripts/ngspice/build-ngspice.sh') }}
@@ -61,6 +61,13 @@ jobs:
       - name: Check ngspice (version, only Windows DLLs, a real simulation)
         shell: msys2 {0}
         run: scripts/ngspice/check-ngspice.sh ngspice-build/ngspice.exe
+      # Kept as soon as it is checked: a later failing step does not cost another half-hour build.
+      - name: Save the ngspice build
+        if: steps.ngspice-cache.outputs.cache-hit != 'true'
+        uses: actions/cache/save@v4
+        with:
+          path: ngspice-build
+          key: ${{ steps.ngspice-cache.outputs.cache-primary-key }}
       - name: Ship ngspice with ARCHIVE
         shell: pwsh
         run: |
