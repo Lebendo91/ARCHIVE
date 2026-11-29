@@ -1,8 +1,9 @@
 # ARCHIVE — Architecture
 
-> **Statut : Phases 1 à 9 implémentées (fondation, design system, données et stockage local, vue d'ensemble et
-> espaces de travail, Bibliothèque, Notes, recherche plein texte, moteur de mémoire, graphe de connaissances et
-> chronologie, assistant IA). Les sections des phases suivantes restent l'architecture cible.** Chaque section indique la phase qui la réalise. Quand une décision est implémentée, son statut passe de
+> **Statut : Phases 1 à 10 du cahier des charges implémentées (fondation, design system, données et stockage
+> local, vue d'ensemble et espaces de travail, Bibliothèque, Notes, recherche plein texte, moteur de mémoire, graphe
+> de connaissances et chronologie, assistant IA, sauvegarde, sécurité, performances, packaging). Phase 11
+> (simulation électronique, extension demandée par le porteur du projet) en cours : §17.** Chaque section indique la phase qui la réalise. Quand une décision est implémentée, son statut passe de
 > *Prévu* à *Implémenté (Phase N)*. Toute décision qui s'écarte de ce document doit y être reportée avec sa
 > justification.
 >
@@ -912,6 +913,16 @@ Phase 1  Fondation : shell, design system, i18n, routage, CI
 | Signature de code Windows | certificat OV/EV, service de signature cloud, ou aucune (avertissement SmartScreen) | à arbitrer selon la diffusion visée | Phase 10, **décision du porteur** |
 | Passage à TypeScript 7 | dès que `typescript-eslint` le supporte | réévaluer à chaque phase | continu |
 
+### Décisions prises en Phase 11 (en cours)
+
+| Décision | Justification |
+|---|---|
+| ngspice 47, compilé par le projet sans XSPICE, OSDI, KLU, readline, FFTW ni OpenMP | Licence BSD (plus LGPL de `numparam`) compatible avec un produit fermé ; les binaires MSYS2 lient des bibliothèques GPL (§17.1) |
+| Processus séparé plutôt que bibliothèque partagée | Isolation des plantages et de l'`exit()` fatal, délai maximal, exécutable remplaçable (LGPL), aucune liaison Rust maintenue (§17.2) |
+| Aucune netlist reçue n'est exécutée : circuits structurés, netlist générée par le cœur | `shell`, `.include` et `.spiceinit` sont exploitables (vérifié) ; un pack de cours partagé ne doit rien pouvoir exécuter |
+| Notation ingénieur sans le piège de SPICE (`M` = méga) | Les étudiants écrivent 1 MΩ ; SPICE lirait 1 mΩ |
+| Prototype avant l'éditeur de schéma | Valider l'intégration Windows et la fidélité avec les enseignants avant le chantier le plus coûteux |
+
 ### Décisions prises en Phase 10
 
 | Décision | Justification |
@@ -1065,3 +1076,70 @@ Phase 1  Fondation : shell, design system, i18n, routage, CI
 | Entrée de recherche visible mais indisponible jusqu'à la Phase 6 | Garder la mise en page cible sans simuler une recherche (spec §9.2) |
 | Préférences d'interface non critiques en `localStorage` | Repli de la barre latérale ; les paramètres applicatifs iront en SQLite (Phase 2) |
 | Identifiant provisoire `io.github.lebendo91.archive` | En attente de validation par le porteur avant toute diffusion |
+
+---
+
+## 17. Simulation électronique — *Phase 11, en cours*
+
+Extension demandée par le porteur du projet le 2026-11-29, hors du cahier des charges initial : ARCHIVE vise un
+IUT GEII, dont l'électronique représente l'essentiel du programme. Cette phase est un **prototype** destiné à
+vérifier l'intégration du moteur sous Windows et la fidélité des résultats, avant tout éditeur de schéma.
+
+### 17.1 Moteur : ngspice 47, compilé par le projet
+
+- **ngspice** est le moteur SPICE libre de référence. Sa licence principale est la BSD modifiée : il peut être livré
+  dans un produit commercial fermé, en conservant les mentions de copyright, les conditions et la clause de
+  non-garantie. Version retenue : **47** (2026-08-11), archive `ngspice-47.tar.gz` vérifiée (MD5 identique à celui
+  publié par SourceForge), SHA-256 épinglé :
+  `894e649651f1838a14095e5a5439e7d3aa63e87ede14d283173fda4fcdef675f`.
+- Exceptions de licence lues dans le `COPYING` de cette archive : KLU (LGPLv2), OSDI (MPL 2.0), modèle XSPICE
+  `icm/table` (GPLv2+), `tclspice.c` (LGPLv2), `frontend/numparam` (LGPLv2+), XSPICE et `ndev` (domaine public),
+  `maths/sparse` (MIT).
+- **Les binaires tout faits ne conviennent pas** : le paquet MSYS2 est lié à FFTW et readline, sous GPL. Le projet
+  compile donc ngspice lui-même avec `--disable-xspice --disable-osdi --disable-klu --with-readline=no
+  --with-editline=no --with-fftw3=no --disable-openmp --disable-debug --without-x`. Le binaire ne contient alors
+  que du code BSD, plus `numparam` (LGPL), qui fait partie du cœur.
+- **LGPL de `numparam`** : ngspice reste un exécutable séparé, remplaçable par l'utilisateur, avec lequel ARCHIVE
+  communique par fichiers. La conformité passe par la notice de licence et la fourniture des sources exactes de
+  ngspice 47 et du script de compilation. **À faire valider par un juriste avant la vente.**
+- Les sources sont compilées dans la CI, jamais dans le conteneur de développement : un `configure` téléchargé est
+  du code non vérifié. Ubuntu 24.04 fournit ngspice 42 pour le développement local ; la CI vérifie la version
+  livrée.
+
+### 17.2 Intégration : un processus séparé, jamais une netlist écrite par un tiers
+
+- ngspice est lancé par le cœur Rust comme **processus séparé** (`std::process::Command`, mode batch
+  `-b -n -r <fichier raw>`), et non chargé comme bibliothèque. Un plantage, une boucle sans fin ou l'`exit()` fatal
+  de ngspice (constaté) ne peuvent pas emporter ARCHIVE. Un délai maximal tue la simulation, et l'exécutable reste
+  remplaçable, comme l'exige la LGPL. Les liaisons Rust existantes (`ngspice-sys` 2021, `elektron_ngspice` 2023)
+  ne sont pas maintenues ; KiCad, qui charge la bibliothèque, doit gérer les signaux et recharger la DLL après une
+  erreur fatale.
+- **Sécurité, vérifiée sur ngspice 42** : une netlist peut exécuter des commandes (`.control` … `shell`, fichier
+  créé), lire n'importe quel fichier (`.include /etc/hostname` lu, puis cité dans le message d'erreur), et le
+  `.spiceinit` du dossier courant est exécuté au démarrage (ignoré avec `-n`). Aucun mode restreint n'existe. Il en
+  découle les règles suivantes :
+  - ARCHIVE n'exécute **jamais** une netlist reçue (interface, pack de cours, fichier). Un circuit est une
+    structure typée (composants, nœuds, valeurs, analyse), validée par le cœur, qui génère lui-même la netlist :
+    seulement des cartes d'éléments et `.op`, `.tran` ou `.ac` ;
+  - les identifiants sont filtrés par des expressions strictes, les valeurs sont des nombres finis bornés et
+    écrits en notation scientifique, et le titre est fixe ;
+  - ngspice s'exécute avec `-n`, dans un dossier temporaire vide, l'environnement vidé et sans console.
+- Résultats : le fichier raw binaire (en-tête texte, puis valeurs `f64` en petit-boutiste ; complexes pour
+  `.ac`), lu avec des bornes de taille. Les erreurs de ngspice (matrice singulière, pas de temps trop petit,
+  non-convergence) sont traduites en messages compréhensibles.
+- Distribution Windows : l'exécutable compilé est livré à côté d'`archive.exe` (`bundle.externalBin`, suffixe de
+  triplet cible) et lancé depuis Rust, sans plugin shell ni capacité exposée à la WebView.
+
+### 17.3 Prototype
+
+- Composants : résistance, condensateur, bobine, sources de tension (continue, impulsion, sinus, amplitude AC) et de
+  courant continue, diode (modèle générique), amplificateur opérationnel idéal (source commandée, gain 10⁵).
+- Analyses : point de repos, temporelle (oscilloscope), fréquentielle en décades (diagramme de Bode).
+- Saisie des valeurs en notation ingénieur française, en évitant le piège de SPICE où `M` signifie milli :
+  `M` = méga, `m` = milli, `k`, `µ`/`u`, `n`, `p`, `G`.
+- Circuits modèles (charge RC, passe-bas RC, RLC série, redressement simple alternance, amplificateur inverseur),
+  valeurs modifiables, netlist générée visible en lecture seule.
+- Fidélité : chaque type de circuit est comparé à sa solution analytique dans les tests. Mesure préalable sur
+  ngspice 42 : la charge RC (R = 1 kΩ, C = 1 µF) donne 3,16060 V à t = τ, exactement 5·(1 − e⁻¹).
+- Hors prototype, pour les phases suivantes : éditeur de schéma, enregistrement et partage des circuits par packs,
+  transistors, assistance de l'IA.

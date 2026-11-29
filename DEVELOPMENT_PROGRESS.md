@@ -5,6 +5,11 @@
 
 ## Phase courante
 
+**Phase 11 — Simulation électronique (prototype ngspice) : en cours** (branche `phase/11-simulation`, créée depuis
+`main` à `b015935`). Extension demandée par le porteur du projet le 2026-11-29, hors du cahier des charges
+initial : un IUT GEII est visé, et l'électronique représente l'essentiel de son programme. Décisions et
+vérifications préalables : ARCHITECTURE §17.
+
 **Les dix phases du cahier des charges sont terminées.** Phase 10 — Sauvegarde, sécurité, optimisation et
 packaging : **terminée et validée le 2026-11-29**, fusionnée dans `main` par la pull request Lebendo91/ARCHIVE#7
 (commit `c91bbab` ; CI de la pull request au vert : run 46217973722 ; CI de `main` au vert : runs 46218389901
@@ -27,6 +32,7 @@ phases ; une reprise automatique est programmée après chaque réinitialisation
 | 8 | Graphe de connaissances et chronologie | ✅ Terminée |
 | 9 | Assistant IA | ✅ Terminée |
 | 10 | Sauvegarde, sécurité, optimisation et packaging | ✅ Terminée |
+| 11 | Simulation électronique (extension, prototype ngspice) | ▶ En cours |
 
 ---
 
@@ -45,6 +51,9 @@ phases ; une reprise automatique est programmée après chaque réinitialisation
    (commerciale ou libre), puis `bundle.license` / `licenseFile`.
 5. **Version de la première diffusion** (0.1.0 aujourd'hui) et, si souhaité, **page d'accueil** affichée par
    Windows (`bundle.homepage`, l'adresse du dépôt contiendrait l'identifiant GitHub).
+6. **Validation juridique de ngspice** (Phase 11), avant de vendre une version qui l'embarque. Les points à faire
+   confirmer par un juriste sont la conformité BSD et LGPL (`numparam`) d'un exécutable livré à côté d'ARCHIVE,
+   avec ses notices et ses sources (ARCHITECTURE §17.1).
 
 ---
 
@@ -1183,11 +1192,44 @@ Les résultats complets sont dans [docs/ENVIRONMENT_AUDIT.md](docs/ENVIRONMENT_A
 
 ## ▶ Action suivante exacte
 
-**Le développement prévu par le cahier des charges est terminé** (phases 0 à 10, toutes validées).
+**Phase 11 — Simulation électronique** (ARCHITECTURE §17), branche `phase/11-simulation`. Prochaine tâche :
+**11.2**. Il s'agit d'écrire un script de compilation reproductible de ngspice 47 :
+- archive vérifiée par son SHA-256 ;
+- options sans composant GPL ni bibliothèque externe ;
+- binaire autonome ;
+- compilation dans la CI Linux et Windows (MSYS2 MinGW, sans redistribuer de bibliothèque GPL) ;
+- notices de licence jointes.
 
-1. Rien n'est en attente côté développement : la Phase 10 est fusionnée et `main` est au vert.
-2. Les décisions qui restent appartiennent au porteur du projet (« Actions en attente » ci-dessus) : identifiant
-   d'application, signature de marque, certificat de signature de code, licence, version et page d'accueil. Une
-   fois prises, elles se reportent dans `src-tauri/tauri.conf.json` (et un secret GitHub Actions pour le certificat).
-3. Toute évolution ultérieure suit les mêmes règles (CLAUDE.md) : nouvelle branche depuis `main`, tests, validation,
-   documentation, pull request.
+| # | Tâche | État |
+|---|---|---|
+| 11.1 | Décisions et vérifications préalables : licences (rapport + `COPYING` de l'archive 47), intégration (rapport, essais), sécurité (shell, `.include`, `.spiceinit` vérifiés), exactitude (charge RC) | ✅ |
+| 11.2 | Compiler ngspice 47 sans composant GPL (Linux et Windows), sources vérifiées, notices de licence | |
+| 11.3 | Cœur Rust : circuit structuré et validé, netlist générée, processus séparé avec délai, lecture du fichier raw, erreurs expliquées | |
+| 11.4 | Fidélité : circuits de référence comparés à leurs formules (RC, RLC, Bode, diode, AOP) | |
+| 11.5 | Interface prototype : circuits modèles, valeurs en notation ingénieur, analyses, oscilloscope et Bode | |
+| 11.6 | Validation (unitaires, bout en bout, natif, visuel, simulation réelle sous Windows dans la CI), documentation, fusion | |
+
+### 11.1 — Décisions et vérifications préalables (terminée le 2026-11-29)
+
+- **Recherches confiées à deux sous-agents** (modèle Sonnet), l'une sur les licences et l'autre sur l'intégration.
+  Elles ont été vérifiées ici sur l'archive réelle et sur le moteur.
+- **Licences** :
+  - ngspice 47 (2026-08-11) est sous BSD modifiée, avec des exceptions lues dans le `COPYING` de l'archive : KLU,
+    OSDI, XSPICE `table`, `numparam` ;
+  - le paquet MSYS2 lie FFTW et readline (GPL), d'où la décision de compiler ngspice nous-mêmes (ARCHITECTURE §17.1) ;
+  - l'archive est vérifiée : MD5 identique à celui publié par SourceForge, SHA-256 épinglé.
+- **Intégration** : processus séparé plutôt que bibliothèque (isolation, délai maximal, LGPL). Les liaisons Rust
+  existantes ne sont pas maintenues.
+- **Essais sur ngspice 42** (Ubuntu 24.04, installé pour le développement) :
+  - exactitude : charge RC à t = τ, 2τ, 3τ et 5τ identique à la formule (écart < 0,001 %) ;
+  - un bloc `.control` avec `shell` exécute une commande (fichier créé) ;
+  - `.include` lit n'importe quel fichier et le cite dans le message d'erreur ;
+  - le `.spiceinit` du dossier courant s'exécute au démarrage, mais il est ignoré avec `-n` ;
+  - une erreur fatale provoque `exit(1)`.
+
+  D'où la règle : aucune netlist reçue n'est jamais exécutée (ARCHITECTURE §17.2).
+- Le `configure` de l'archive n'a pas été exécuté dans le conteneur : le refus de l'outil de contrôle était fondé,
+  car c'est du code téléchargé. La compilation se fera dans la CI.
+- Limites de la recherche : `ngspice.sourceforge.io`, `v2.tauri.app`, `docs.rs` et `packages.msys2.org` ne sont pas
+  joignables depuis l'environnement. Les points correspondants ont été vérifiés sur les sources (archive, dépôts
+  GitHub de Tauri et de MSYS2) ou restent à vérifier pendant la compilation.
