@@ -463,14 +463,19 @@ fn a_missing_simulator_is_reported_not_raised() {
 fn a_simulation_that_runs_too_long_is_stopped_and_cleaned() {
     let Some(engine) = engine() else { return };
     let work = tempfile::tempdir().expect("work folder");
-    // Ten thousand billion steps: only a test can write this netlist (validation refuses it).
+    // Ten thousand billion internal steps (at most 1 ps each over 10 s), with only ten thousand output points:
+    // only a test can write this netlist (validation refuses it). With an output step of 1 ps (1e13 points, more
+    // than the `int` ngspice counts time points in, dctran.c), ngspice 47 on Windows ended at once (seen in the CI).
     let endless =
-        "* endless\nV1 in 0 1\nR1 in out 1e3\nC1 out 0 1e-6\n.tran 1e-12 10 0 1e-12\n.end\n";
+        "* endless\nV1 in 0 1\nR1 in out 1e3\nC1 out 0 1e-6\n.tran 1e-3 10 0 1e-12\n.end\n";
     let started = std::time::Instant::now();
-    let error = engine
-        .run(endless, work.path(), Duration::from_secs(1))
-        .err()
-        .expect("stopped");
+    let error = match engine.run(endless, work.path(), Duration::from_secs(1)) {
+        Err(error) => error,
+        Ok(run) => panic!(
+            "the simulation ended by itself (success: {}):\n{}",
+            run.success, run.log
+        ),
+    };
     assert!(matches!(error, engine::RunError::TimedOut), "{error:?}");
     assert!(started.elapsed() < Duration::from_secs(10));
     assert_eq!(
