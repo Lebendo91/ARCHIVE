@@ -52,21 +52,24 @@ export function CurrentValues({
 }
 
 /**
- * What a control of the settings shows while its change is saved: the choice made, at once (the cache of the
- * settings reaches the interface a moment later), then the setting again once the save has settled — saved, or
- * put back if the core refused it.
+ * What a control of the settings shows while its change is saved: the choice made, at once, until the setting
+ * itself moves (the cache of the settings reaches the interface a moment later), or until the core refuses it.
+ * `save` resolves to whether the change was saved.
  */
 export function usePendingChoice<T>(
   value: T,
-): [T, (next: T, save: () => Promise<unknown>) => void] {
-  const [pending, setPending] = useState<{ value: T } | null>(null);
-  const choose = (next: T, save: () => Promise<unknown>) => {
-    setPending({ value: next });
-    void save().finally(() => {
-      setPending(null);
+): [T, (next: T, save: () => Promise<boolean>) => void] {
+  // `from`: the setting when the choice was made. Once the setting differs from it, the control follows it again.
+  const [pending, setPending] = useState<{ value: T; from: T } | null>(null);
+  const choose = (next: T, save: () => Promise<boolean>) => {
+    setPending({ value: next, from: value });
+    void save().then((saved) => {
+      if (!saved) {
+        setPending(null);
+      }
     });
   };
-  return [pending ? pending.value : value, choose];
+  return [pending && Object.is(pending.from, value) ? pending.value : value, choose];
 }
 
 export interface Choice<T extends string> {
@@ -92,8 +95,8 @@ export function ChoiceOptions<T extends string>({
   name: string;
   choices: readonly Choice<T>[];
   value: T;
-  /** Saves the choice; the promise settles when it is saved or refused. */
-  onChange: (value: T) => Promise<unknown>;
+  /** Saves the choice; resolves to whether it was saved. */
+  onChange: (value: T) => Promise<boolean>;
   disabled?: boolean;
   className?: string;
 }) {
@@ -151,7 +154,7 @@ export function ChoiceCard<T extends string>({
   name: string;
   choices: readonly Choice<T>[];
   value: T;
-  onChange: (value: T) => Promise<unknown>;
+  onChange: (value: T) => Promise<boolean>;
   disabled?: boolean;
   className?: string;
 }) {

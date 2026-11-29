@@ -948,7 +948,8 @@ fusion.
   - la confirmation d'un réglage partait avant que la nouvelle préférence de notification soit appliquée
     (TanStack notifie l'interface au tour suivant) : les préférences enregistrées sont appliquées juste avant ;
   - pour la même raison, un bouton radio revenait un instant à l'ancien choix après le clic (le test de bout en bout
-    échouait par intermittence) : le contrôle montre le choix aussitôt, jusqu'à la fin de l'enregistrement ;
+    échouait par intermittence, en CI surtout) : le contrôle montre le choix aussitôt, jusqu'à ce que le réglage
+    lui-même change (ou que le cœur refuse) ; vérifié par 12 répétitions sous contention ;
   - les parties vides de la zone des notifications (marges, intervalles) prenaient les clics destinés à la page
     en dessous : seules les notifications elles-mêmes les reçoivent désormais.
 - Rust aligné sur la dernière version stable (1.100.1, celle de la CI).

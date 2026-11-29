@@ -34,9 +34,11 @@ export function LanguageSettings() {
         update.mutateAsync({ language }).then(
           () => {
             toast.success(translateFor(language, 'settings.general.languageSaved'));
+            return true;
           },
           (error: unknown) => {
             toast.error(t(errorMessageKey(error)));
+            return false;
           },
         )
       }

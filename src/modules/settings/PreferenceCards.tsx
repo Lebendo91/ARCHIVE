@@ -27,17 +27,19 @@ function useSetting() {
   const settings = useSettings();
   const update = useUpdateSettings();
   const available = isNativeRuntime();
-  /** Saves a change; the promise settles once it is saved (confirmed) or refused (explained). */
-  const save = (patch: SettingsPatch): Promise<void> =>
+  /** Saves a change, confirmed or explained; resolves to whether it was saved. */
+  const save = (patch: SettingsPatch): Promise<boolean> =>
     update.mutateAsync(patch).then(
       (saved) => {
         // The interface follows the cache a moment later: the confirmation must already follow the
         // notification preferences just saved.
         applyPreferences(withDefaults(saved));
         toast.success(t('settings.saved'));
+        return true;
       },
       (error: unknown) => {
         toast.error(t(errorMessageKey(error)));
+        return false;
       },
     );
   return { current: settings.data ?? DEFAULT_SETTINGS, save, available };
