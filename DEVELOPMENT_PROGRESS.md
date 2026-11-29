@@ -6,8 +6,10 @@
 ## Phase courante
 
 **Les dix phases du cahier des charges sont terminées.** Phase 10 — Sauvegarde, sécurité, optimisation et
-packaging : **terminée et validée le 2026-11-29** (branche `phase/10-finalisation`, créée depuis `main` à `350bf83`,
-fusionnée dans `main` par pull request). La Phase 9 a été fusionnée dans `main` par la pull request Lebendo91/ARCHIVE#6 le
+packaging : **terminée et validée le 2026-11-29**, fusionnée dans `main` par la pull request Lebendo91/ARCHIVE#7
+(commit `c91bbab` ; CI de la pull request au vert : run 46217973722 ; CI de `main` au vert : runs 46218389901
+« CI » et 46218389913 « Windows build », avec l'installation, le démarrage et la désinstallation de NSIS et du MSI,
+et le coffre d'identifiants réel de Windows). La Phase 9 a été fusionnée dans `main` par la pull request Lebendo91/ARCHIVE#6 le
 2026-11-23 (commit `350bf83` ; CI de la pull request au vert : run 45254927340 ; CI de `main` au vert : runs
 45256167211 « CI » et 45256167237 « Windows build »). Le porteur du projet a demandé l'enchaînement autonome des
 phases ; une reprise automatique est programmée après chaque réinitialisation de sa limite d'utilisation.
@@ -1183,8 +1185,7 @@ Les résultats complets sont dans [docs/ENVIRONMENT_AUDIT.md](docs/ENVIRONMENT_A
 
 **Le développement prévu par le cahier des charges est terminé** (phases 0 à 10, toutes validées).
 
-1. Si la pull request de la Phase 10 n'est pas encore fusionnée : vérifier sa CI, la fusionner (merge commit), puis
-   vérifier la CI de `main` (« CI » et « Windows build »).
+1. Rien n'est en attente côté développement : la Phase 10 est fusionnée et `main` est au vert.
 2. Les décisions qui restent appartiennent au porteur du projet (« Actions en attente » ci-dessus) : identifiant
    d'application, signature de marque, certificat de signature de code, licence, version et page d'accueil. Une
    fois prises, elles se reportent dans `src-tauri/tauri.conf.json` (et un secret GitHub Actions pour le certificat).
