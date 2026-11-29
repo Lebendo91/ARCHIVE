@@ -2,8 +2,8 @@
 
 > **Statut : Phases 1 à 10 du cahier des charges implémentées (fondation, design system, données et stockage
 > local, vue d'ensemble et espaces de travail, Bibliothèque, Notes, recherche plein texte, moteur de mémoire, graphe
-> de connaissances et chronologie, assistant IA, sauvegarde, sécurité, performances, packaging). Phase 11
-> (simulation électronique, extension demandée par le porteur du projet) en cours : §17.** Chaque section indique la phase qui la réalise. Quand une décision est implémentée, son statut passe de
+> de connaissances et chronologie, assistant IA, sauvegarde, sécurité, performances, packaging), ainsi que la
+> Phase 11 (simulation électronique, prototype ngspice, extension demandée par le porteur du projet : §17).** Chaque section indique la phase qui la réalise. Quand une décision est implémentée, son statut passe de
 > *Prévu* à *Implémenté (Phase N)*. Toute décision qui s'écarte de ce document doit y être reportée avec sa
 > justification.
 >
@@ -913,7 +913,7 @@ Phase 1  Fondation : shell, design system, i18n, routage, CI
 | Signature de code Windows | certificat OV/EV, service de signature cloud, ou aucune (avertissement SmartScreen) | à arbitrer selon la diffusion visée | Phase 10, **décision du porteur** |
 | Passage à TypeScript 7 | dès que `typescript-eslint` le supporte | réévaluer à chaque phase | continu |
 
-### Décisions prises en Phase 11 (en cours)
+### Décisions prises en Phase 11
 
 | Décision | Justification |
 |---|---|
@@ -1083,7 +1083,7 @@ Phase 1  Fondation : shell, design system, i18n, routage, CI
 
 ---
 
-## 17. Simulation électronique — *Phase 11, en cours*
+## 17. Simulation électronique — *Implémenté (Phase 11, prototype)*
 
 Extension demandée par le porteur du projet le 2026-11-29, hors du cahier des charges initial : ARCHIVE vise un
 IUT GEII, dont l'électronique représente l'essentiel du programme. Cette phase est un **prototype** destiné à
