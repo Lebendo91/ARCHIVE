@@ -6,10 +6,11 @@
 ## Phase courante
 
 **Phase 11 — Simulation électronique (prototype ngspice) : terminée et validée le 2026-11-29.** C'est une
-extension demandée par le porteur du projet (ARCHITECTURE §17). Sur la branche `phase/11-simulation`, la CI
-est au vert (run 46285681574), ainsi que le build Windows (run 46285681566). ngspice 47 y est compilé,
-contrôlé, livré, installé et désinstallé avec ARCHIVE, et les simulations tournent avec l'exécutable livré.
-La fusion dans `main` se fait par pull request.
+extension demandée par le porteur du projet (ARCHITECTURE §17). Elle a été fusionnée dans `main` par la pull
+request Lebendo91/ARCHIVE#9 (commit `b4680a9`) :
+- CI de la pull request au vert : run 46286469593 ;
+- CI de `main` au vert : runs 46287021859 « CI » et 46287021833 « Windows build ». ngspice 47 y est compilé,
+  contrôlé, livré, installé et désinstallé avec ARCHIVE, et les simulations tournent avec l'exécutable livré.
 
 **Les dix phases du cahier des charges sont terminées.** Phase 10 — Sauvegarde, sécurité, optimisation et
 packaging : **terminée et validée le 2026-11-29**, fusionnée dans `main` par la pull request Lebendo91/ARCHIVE#7
@@ -71,7 +72,7 @@ Extension demandée par le porteur du projet, hors du cahier des charges initial
 | 11.3 | Cœur Rust : circuit structuré et validé, netlist générée, processus séparé avec délai, lecture du fichier raw, erreurs expliquées | ✅ |
 | 11.4 | Fidélité : circuits de référence comparés à leurs formules (RC, RL, RLC, Bode, diode, AOP, redressement) | ✅ |
 | 11.5 | Interface prototype : circuits modèles, valeurs en notation ingénieur, oscilloscope et Bode | ✅ |
-| 11.6 | Validation (unitaires, bout en bout, natif, visuel, simulation réelle sous Windows dans la CI), aide, crédits, documentation | ✅ |
+| 11.6 | Validation (unitaires, bout en bout, natif, visuel, simulation réelle sous Windows dans la CI), aide, crédits, documentation, fusion | ✅ |
 
 ### Validation
 
@@ -260,7 +261,7 @@ Extension demandée par le porteur du projet, hors du cahier des charges initial
 - Doublure du cœur pour les tests (`simulation_run`, `simulation_available`) : elle répond par des courbes
   analytiques.
 
-### 11.6 — Validation, aide, crédits et documentation (terminée le 2026-11-29)
+### 11.6 — Validation, aide, crédits, documentation et fusion (terminée le 2026-11-29)
 
 - Aide : rubrique « Simulation électronique » dans le guide d'utilisation.
 - « À propos » : ngspice et ses licences (BSD-3-Clause, LGPL-2.0+, MPL-2.0), avec l'emplacement de ses licences
@@ -270,7 +271,8 @@ Extension demandée par le porteur du projet, hors du cahier des charges initial
   invalide depuis son dossier de travail. Le build de ngspice est désormais gardé en cache dès qu'il est contrôlé.
 - Documentation : ARCHITECTURE §17 (licences complétées, intégration, §17.4 interface, décisions), CHANGELOG,
   ce suivi.
-- Pull request vers `main` une fois la CI de la branche au vert ; la fusion est consignée ensuite.
+- Fusion : pull request Lebendo91/ARCHIVE#9 (commit `b4680a9`), CI de la pull request et de `main` au vert, build
+  Windows de `main` compris.
 
 ---
 
@@ -1409,8 +1411,8 @@ Les résultats complets sont dans [docs/ENVIRONMENT_AUDIT.md](docs/ENVIRONMENT_A
 
 ## ▶ Action suivante exacte
 
-**La Phase 11 (simulation électronique, prototype) est terminée.** Dernière étape : fusionner sa pull request dans
-`main` une fois sa CI au vert, puis consigner la fusion ici. Rien d'autre n'est en attente côté développement.
+**La Phase 11 (simulation électronique, prototype) est terminée et fusionnée dans `main`** (pull request
+Lebendo91/ARCHIVE#9). Rien n'est en attente côté développement.
 
 1. Le porteur du projet fait essayer le prototype aux enseignants de l'IUT, puis décide de la suite : éditeur de
    schéma, enregistrement et partage des circuits en packs de cours, autres composants, aide de l'IA sur une
