@@ -25,6 +25,16 @@ pub(crate) struct Column {
 }
 
 impl RawPlot {
+    /// The real parts of a variable: for the frequency of an AC analysis, whose imaginary part ngspice 47 leaves
+    /// uninitialised (seen in the CI: -5.85e-274, and once large enough to give a frequency of 9e183 Hz).
+    pub fn real(&self, index: usize) -> Vec<f64> {
+        let count = self.variables.len();
+        let stride = if self.complex { 2 } else { 1 };
+        (0..self.points)
+            .map(|point| self.data[(point * count + index) * stride])
+            .collect()
+    }
+
     pub fn column(&self, index: usize) -> Column {
         let count = self.variables.len();
         if self.complex {

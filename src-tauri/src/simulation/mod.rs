@@ -516,11 +516,11 @@ fn signals(
     let mut axis = Vec::new();
     let mut signals = Vec::new();
     for (index, variable) in plot.variables.iter().enumerate() {
-        let values = plot.column(index);
         if variable == "time" || variable == "frequency" {
-            axis = values.real;
+            axis = plot.real(index);
             continue;
         }
+        let values = plot.column(index);
         let (quantity, of) = if let Some(node) = variable
             .strip_prefix("v(")
             .and_then(|rest| rest.strip_suffix(')'))

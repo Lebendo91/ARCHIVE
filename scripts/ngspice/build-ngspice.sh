@@ -29,6 +29,11 @@ echo "${SHA256}  ${archive}" | sha256sum --check --strict -
 tar -xzf "$archive" -C "$work"
 cd "$work/ngspice-${VERSION}"
 
+# The optimisation ngspice uses by default (an explicit CFLAGS replaces its defaults). Recent GCC versions (14 and
+# later, MSYS2's) turn implicit declarations into errors, and XSPICE's code models have some
+# (xspice/icm/xtradev/seegenerator): back to warnings, for those models that are compiled but never shipped.
+cflags="-O2 -Wno-error=implicit-function-declaration -Wno-error=incompatible-pointer-types -Wno-error=int-conversion"
+
 options=(
   --disable-debug
   --without-x
@@ -45,11 +50,11 @@ case "$(uname -s)" in
   MINGW* | MSYS*)
     # One self-contained console executable: the GCC runtime and winpthreads are linked in (GCC Runtime Library
     # Exception, MIT/ZPL licences), so nothing but Windows' own DLLs is needed next to it.
-    ./configure "${options[@]}" LDFLAGS="-static -static-libgcc -static-libstdc++"
+    ./configure "${options[@]}" CFLAGS="$cflags" LDFLAGS="-s -static -static-libgcc -static-libstdc++"
     executable=ngspice.exe
     ;;
   *)
-    ./configure "${options[@]}"
+    ./configure "${options[@]}" CFLAGS="$cflags" LDFLAGS="-s"
     executable=ngspice
     ;;
 esac

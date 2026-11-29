@@ -351,6 +351,15 @@ fn result_files_are_read_with_their_bounds() {
     let column = plot.column(1);
     assert_eq!(column.real, [1.0]);
     assert_eq!(column.phase, Some(vec![90.0]));
+    // The frequency is real: ngspice 47 leaves garbage in its imaginary part, which must not change the axis.
+    let plot = raw::parse(&raw_file(
+        "complex",
+        &["frequency", "v(out)"],
+        &[100.0, 8.967e183, 0.5, 0.0, 1000.0, -5.85e-274, 0.25, 0.0],
+    ))
+    .expect("parsed");
+    assert_eq!(plot.real(0), [100.0, 1000.0]);
+    assert_eq!(plot.column(1).real, [0.5, 0.25]);
     // Truncated values, or a header without values, are refused.
     let mut truncated = raw_file("real", &["time", "v(out)"], &[0.0, 1.0, 1e-3, 2.0]);
     truncated.truncate(truncated.len() - 4);
