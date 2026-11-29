@@ -55,7 +55,23 @@ jobs:
         run: |
           sudo apt-get update
           sudo apt-get install -y --no-install-recommends libwebkit2gtk-4.1-dev libgtk-3-dev \
-            libsoup-3.0-dev libayatana-appindicator3-dev librsvg2-dev libxdo-dev
+            libsoup-3.0-dev libayatana-appindicator3-dev librsvg2-dev libxdo-dev bison flex
+      # The simulator shipped with ARCHIVE (ARCHITECTURE §17.1), built from its verified sources without any GPL
+      # component; the simulation tests run on it.
+      - name: Restore the ngspice build
+        id: ngspice-cache
+        uses: actions/cache@v4
+        with:
+          path: ~/ngspice
+          key: ngspice-linux-${{ hashFiles('scripts/ngspice/build-ngspice.sh') }}
+      - name: Build ngspice 47
+        if: steps.ngspice-cache.outputs.cache-hit != 'true'
+        run: scripts/ngspice/build-ngspice.sh "$HOME/ngspice"
+      - name: Check ngspice (version, no excluded library, a real simulation)
+        run: |
+          scripts/ngspice/check-ngspice.sh "$HOME/ngspice/ngspice"
+          echo "ARCHIVE_NGSPICE=$HOME/ngspice/ngspice" >> "$GITHUB_ENV"
+          echo "ARCHIVE_REQUIRE_NGSPICE=1" >> "$GITHUB_ENV"
       - uses: dtolnay/rust-toolchain@stable
         with:
           components: rustfmt, clippy
